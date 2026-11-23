@@ -25,15 +25,21 @@ public partial class MainWindow : Window
     private const double Cy = 150;
     private const double R = 128;
 
-    // Outer boundary of the inner "hour circle" (configurable hour ticks/numbers).
-    // The outer ring (fixed 60-tick minute/second scale) lives between this and R.
-    // The hour hand's tip stays at or just inside this radius; minute/second hands reach past it.
-    private const double HourCircleR = 88;
+    // Three-hand face only (see DrawThreeHandDial): ring 3 radius, hour number labels and the
+    // date complication. Ring 4 (inner hour ticks) outer bound; the hour hand's tip stays here.
+    private const double HourLabelR = 86;
+    private const double InnerHourTickOuterR = 70;
 
     private int _majorCount = 3;
     private int _semiCount = 12;
     private int _topHour = 0;
     private bool _hourHandOnly;
+
+    // Hour-hand-only mode temporarily densifies the single dial (see ToggleHourHandOnly);
+    // these hold the three-hand settings to restore when it's toggled back off.
+    private int _preSingleHandMajorCount = 3;
+    private int _preSingleHandSemiCount = 12;
+    private int _preSingleHandTopHour = 0;
 
     private bool _showDate = true;
     private bool _showDaylightArc = true;
@@ -104,6 +110,16 @@ public partial class MainWindow : Window
 
     private void DrawFace()
     {
+        DrawFaceBackdrop();
+
+        if (_hourHandOnly)
+            DrawSingleHandDial();
+        else
+            DrawThreeHandDial();
+    }
+
+    private void DrawFaceBackdrop()
+    {
         // Alpha=1 makes every pixel non-transparent so WM_NCHITTEST always fires (required for edge resize)
         RootCanvas.Children.Add(new Rectangle
         {
@@ -135,50 +151,15 @@ public partial class MainWindow : Window
         Canvas.SetLeft(face, Cx - R);
         Canvas.SetTop(face, Cy - R);
         RootCanvas.Children.Add(face);
-
-        DrawOuterMinuteRing();
-        DrawHourCircle();
     }
 
-    // Fixed 60-tick minute/second scale between the hour circle and the face edge, labeled
-    // every 5 - not user-configurable. Always oriented with 60/0 at the top regardless of
-    // _topHour, since minutes don't rotate with the hour dial's orientation. Modeled on the
-    // outer tracks in ReferenceImages/HamiltonGCT_Face.jpg and the Longines examples.
-    private void DrawOuterMinuteRing()
+    // Single-hand face: unaffected by the three-hand ring redesign below. One dense ring of
+    // hour ticks (temporarily densified via ToggleHourHandOnly) so the lone tapered hour hand
+    // can approximate finer time divisions, like a slow-watch dial (ReferenceImages/Slow24.jpg).
+    private void DrawSingleHandDial()
     {
-        const double outerR = R - 3;
-        const double majorInnerR = R - 14;
-        const double minorInnerR = R - 8;
-        const double labelR = R - 26;
-
-        for (int i = 0; i < 60; i++)
-        {
-            bool isMajor = i % 5 == 0;
-            double angle = i / 60.0 * 2 * Math.PI;
-            double sin = Math.Sin(angle);
-            double cos = Math.Cos(angle);
-            double innerR = isMajor ? majorInnerR : minorInnerR;
-
-            RootCanvas.Children.Add(new Line
-            {
-                X1 = Cx + outerR * sin, Y1 = Cy - outerR * cos,
-                X2 = Cx + innerR * sin, Y2 = Cy - innerR * cos,
-                Stroke = new SolidColorBrush(isMajor ? _theme.Semi : _theme.FaceStroke),
-                StrokeThickness = isMajor ? 2 : 1,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
-            });
-
-            if (isMajor)
-                AddLabel((i == 0 ? 60 : i).ToString(), angle, labelR, 9, _theme.Semi);
-        }
-    }
-
-    // Inner "hour circle": the same configurable major/semi hour marks as before, scaled down
-    // to leave room for the outer minute ring. The hour hand's tip stays at/inside HourCircleR.
-    private void DrawHourCircle()
-    {
-        // totalSteps generalizes beyond 24 so dense tick counts don't divide evenly per-hour.
+        // totalSteps generalizes beyond 24 so dense tick counts (e.g. 144, which doesn't
+        // divide evenly per-hour) can be spaced as fractions of an hour.
         int totalSteps = Math.Max(24, _semiCount);
         int majorStepInterval = totalSteps / _majorCount;
         int semiStepInterval = _semiCount > 0 ? totalSteps / _semiCount : 0;
@@ -192,40 +173,109 @@ public partial class MainWindow : Window
             bool isMajor = anchoredStep % majorStepInterval == 0;
             bool isSemi = semiStepInterval > 0 && anchoredStep % semiStepInterval == 0 && !isMajor;
 
-            double hourOfDay = step * 24.0 / totalSteps;
-            double angle = AngleForHour(hourOfDay);
-            double sin = Math.Sin(angle);
-            double cos = Math.Cos(angle);
-            const double outerR = HourCircleR;
-            double innerR = isMajor ? HourCircleR - 18 : isSemi ? HourCircleR - 10 : HourCircleR - 5;
+            double angle = AngleForHour(step * 24.0 / totalSteps);
+            double outerR = R - 3;
+            double innerR = isMajor ? R - 20 : isSemi ? R - 12 : R - 7;
+            var color = isMajor ? _theme.Major : isSemi ? _theme.Semi : _theme.FaceStroke;
 
-            var color = isMajor
-                ? _theme.Major
-                : isSemi
-                    ? _theme.Semi
-                    : _theme.FaceStroke;
-
-            RootCanvas.Children.Add(new Line
-            {
-                X1 = Cx + outerR * sin, Y1 = Cy - outerR * cos,
-                X2 = Cx + innerR * sin, Y2 = Cy - innerR * cos,
-                Stroke = new SolidColorBrush(color),
-                StrokeThickness = isMajor ? 2.5 : 1,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
-            });
+            AddTick(angle, outerR, innerR, color, isMajor ? 2.5 : 1);
         }
 
+        int majorHourInterval = 24 / _majorCount;
+        double fontSize = _majorCount <= 4 ? 14 :
+            _majorCount <= 6 ? 13 :
+            _majorCount <= 8 ? 12 :
+            _majorCount <= 12 ? 11 : 9;
+        for (int i = 0; i < _majorCount; i++)
+        {
+            int hour = (_topHour + i * majorHourInterval) % 24;
+            AddLabel(hour.ToString(), AngleForHour(hour), labelR: R - 33, fontSize);
+        }
+    }
+
+    // Three-hand face: four concentric rings, outer to inner -
+    //  1) 60 minute/second ticks, uniform length, every 5th brighter
+    //  2) minute/second number labels (5, 10, ... 60)
+    //  3) hour number labels (per Major marks) - the date complication shares this ring
+    //  4) hour tick marks only (per Semi marks), no labels
+    // Modeled on ReferenceImages/HamiltonGCT_Face.jpg and the Longines GMT dial examples.
+    private void DrawThreeHandDial()
+    {
+        DrawMinuteSecondTicks();
+        DrawMinuteSecondLabels();
+        DrawHourLabels();
+        DrawInnerHourTicks();
+    }
+
+    private void DrawMinuteSecondTicks()
+    {
+        const double outerR = R - 3;
+        const double innerR = R - 9;
+
+        for (int i = 0; i < 60; i++)
+        {
+            bool isMajor = i % 5 == 0;
+            double angle = i / 60.0 * 2 * Math.PI;
+            AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, 1.5);
+        }
+    }
+
+    private void DrawMinuteSecondLabels()
+    {
+        const double labelR = R - 20;
+        for (int i = 0; i < 60; i += 5)
+            AddLabel((i == 0 ? 60 : i).ToString(), i / 60.0 * 2 * Math.PI, labelR, 9, _theme.Semi);
+    }
+
+    private void DrawHourLabels()
+    {
         int majorHourInterval = 24 / _majorCount;
         double fontSize = _majorCount <= 4 ? 12 :
             _majorCount <= 6 ? 11 :
             _majorCount <= 8 ? 10 :
             _majorCount <= 12 ? 9 : 8;
+
         for (int i = 0; i < _majorCount; i++)
         {
             int hour = (_topHour + i * majorHourInterval) % 24;
-            AddLabel(hour.ToString(), AngleForHour(hour), labelR: 48, fontSize);
+            AddLabel(hour.ToString(), AngleForHour(hour), HourLabelR, fontSize);
         }
+    }
+
+    private void DrawInnerHourTicks()
+    {
+        if (_semiCount <= 0) return;
+
+        const double outerR = InnerHourTickOuterR;
+        const double innerR = InnerHourTickOuterR - 14;
+        const int totalSteps = 24; // Major/Semi marks counts are both divisors of 24.
+        int majorStepInterval = totalSteps / _majorCount;
+        int semiStepInterval = totalSteps / _semiCount;
+
+        for (int step = 0; step < totalSteps; step++)
+        {
+            // Anchor to the top-of-dial hour, same as the hour number labels above.
+            int anchoredStep = ((step - _topHour) % totalSteps + totalSteps) % totalSteps;
+            if (anchoredStep % semiStepInterval != 0) continue;
+
+            bool isMajor = anchoredStep % majorStepInterval == 0;
+            AddTick(AngleForHour(step), outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2 : 1);
+        }
+    }
+
+    private void AddTick(double angle, double outerR, double innerR, Color color, double thickness)
+    {
+        double sin = Math.Sin(angle);
+        double cos = Math.Cos(angle);
+        RootCanvas.Children.Add(new Line
+        {
+            X1 = Cx + outerR * sin, Y1 = Cy - outerR * cos,
+            X2 = Cx + innerR * sin, Y2 = Cy - innerR * cos,
+            Stroke = new SolidColorBrush(color),
+            StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        });
     }
 
     private void AddLabel(string text, double angle, double labelR, double fontSize, Color? color = null)
@@ -313,6 +363,10 @@ public partial class MainWindow : Window
         path.Data = new PathGeometry(new[] { figure });
     }
 
+    // Single-hand face keeps its original fixed offset; three-hand face centers the badge on
+    // the hour-label ring (HourLabelR) so it sits in that ring alongside the hour numbers.
+    private double DateBoxTopY() => _hourHandOnly ? Cy + 58 : Cy + HourLabelR - 10;
+
     private void InitDateComplication()
     {
         _dateBackdrop = new Rectangle
@@ -326,7 +380,7 @@ public partial class MainWindow : Window
             RadiusY = 3
         };
         Canvas.SetLeft(_dateBackdrop, Cx - 17);
-        Canvas.SetTop(_dateBackdrop, Cy + 58);
+        Canvas.SetTop(_dateBackdrop, DateBoxTopY());
         RootCanvas.Children.Add(_dateBackdrop);
 
         _dateText = new TextBlock
@@ -360,7 +414,7 @@ public partial class MainWindow : Window
         }
 
         Canvas.SetLeft(_dateText, Cx - _dateText.DesiredSize.Width / 2);
-        Canvas.SetTop(_dateText, Cy + 58 + (20 - _dateText.DesiredSize.Height) / 2);
+        Canvas.SetTop(_dateText, DateBoxTopY() + (20 - _dateText.DesiredSize.Height) / 2);
     }
 
     private void InitHands()
@@ -400,6 +454,24 @@ public partial class MainWindow : Window
     private void ToggleHourHandOnly()
     {
         _hourHandOnly = !_hourHandOnly;
+
+        if (_hourHandOnly)
+        {
+            _preSingleHandMajorCount = _majorCount;
+            _preSingleHandSemiCount = _semiCount;
+            _preSingleHandTopHour = _topHour;
+
+            _topHour = 12;
+            _majorCount = 24;
+            _semiCount = 144;
+        }
+        else
+        {
+            _majorCount = _preSingleHandMajorCount;
+            _semiCount = _preSingleHandSemiCount;
+            _topHour = _preSingleHandTopHour;
+        }
+
         Build();
     }
 
@@ -423,15 +495,16 @@ public partial class MainWindow : Window
         double m = now.Minute + now.Second / 60.0 + now.Millisecond / 60000.0;
         double s = now.Second + now.Millisecond / 1000.0;
 
-        // Hour hand tip stays at/just inside HourCircleR; minute and second hands reach
-        // past it into the outer minute/second ring (see ReferenceImages/HamiltonGCT_Face.jpg).
         if (_hourHandOnly)
             // Tapered needle so the single hand comes to a point, like a slow-watch dial (see ReferenceImages/Slow24.jpg).
-            SetTaperedHand(_hourHandNeedle, AngleForHour(h), tipR: HourCircleR - 6, tailR: -16, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
+            // tipR 116 = R - 12, the inner radius of the semi tick marks in DrawSingleHandDial, so the tip just touches them.
+            SetTaperedHand(_hourHandNeedle, AngleForHour(h), tipR: 116, tailR: -22, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
         else
-            SetHand(_hourHand, AngleForHour(h), tipR: HourCircleR - 6, tailR: -12);
-        SetHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 118, tailR: -15);
-        SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 122, tailR: -22);
+            // Hour hand tip stays at the inner hour tick ring (ring 4); minute/second hands reach
+            // past the hour-label ring into the outer minute/second ring (ring 1).
+            SetHand(_hourHand, AngleForHour(h), tipR: InnerHourTickOuterR, tailR: -12);
+        SetHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15);
+        SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22);
 
         UpdateDateComplication(now);
         UpdateDaylightArc();
@@ -502,64 +575,67 @@ public partial class MainWindow : Window
         menu.Items.Add(themeItem);
         menu.Items.Add(new Separator());
 
-        var majorItem = new MenuItem { Header = "Major marks" };
-        foreach (int count in new[] { 2, 3, 4, 6, 8, 12, 24 })
+        if (!_hourHandOnly)
         {
-            int c = count;
-            majorItem.Items.Add(new MenuItem
+            var majorItem = new MenuItem { Header = "Major marks" };
+            foreach (int count in new[] { 2, 3, 4, 6, 8, 12, 24 })
             {
-                Header = c.ToString(),
-                IsCheckable = true,
-                IsChecked = _majorCount == c
-            }.Also(item => item.Click += (_, _) =>
+                int c = count;
+                majorItem.Items.Add(new MenuItem
+                {
+                    Header = c.ToString(),
+                    IsCheckable = true,
+                    IsChecked = _majorCount == c
+                }.Also(item => item.Click += (_, _) =>
+                {
+                    _majorCount = c;
+                    Build();
+                }));
+            }
+
+            menu.Items.Add(majorItem);
+
+            var semiItem = new MenuItem { Header = "Semi marks" };
+            foreach (var (count, label) in new (int, string)[]
+                     {
+                         (0, "None"), (2, "12 Hours"), (3, "8 Hours"), (4, "6 Hours"), (6, "4 Hours"), (8, "3 Hours"), (12, "2 Hours"), (24, "Hours")
+                     })
             {
-                _majorCount = c;
-                Build();
-            }));
+                int c = count;
+                semiItem.Items.Add(new MenuItem
+                {
+                    Header = label,
+                    IsCheckable = true,
+                    IsChecked = _semiCount == c
+                }.Also(item => item.Click += (_, _) =>
+                {
+                    _semiCount = c;
+                    Build();
+                }));
+            }
+
+            menu.Items.Add(semiItem);
+
+            menu.Items.Add(new Separator());
+
+            var topItem = new MenuItem { Header = "Top of dial" };
+            foreach (var (hour, label) in new (int, string)[] { (0, "Midnight (0)"), (12, "Noon (12)") })
+            {
+                int h = hour;
+                topItem.Items.Add(new MenuItem
+                {
+                    Header = label,
+                    IsCheckable = true,
+                    IsChecked = _topHour == h
+                }.Also(item => item.Click += (_, _) =>
+                {
+                    _topHour = h;
+                    Build();
+                }));
+            }
+
+            menu.Items.Add(topItem);
         }
-
-        menu.Items.Add(majorItem);
-
-        var semiItem = new MenuItem { Header = "Semi marks" };
-        foreach (var (count, label) in new (int, string)[]
-                 {
-                     (0, "None"), (2, "12 Hours"), (3, "8 Hours"), (4, "6 Hours"), (6, "4 Hours"), (8, "3 Hours"), (12, "2 Hours"), (24, "Hours")
-                 })
-        {
-            int c = count;
-            semiItem.Items.Add(new MenuItem
-            {
-                Header = label,
-                IsCheckable = true,
-                IsChecked = _semiCount == c
-            }.Also(item => item.Click += (_, _) =>
-            {
-                _semiCount = c;
-                Build();
-            }));
-        }
-
-        menu.Items.Add(semiItem);
-
-        menu.Items.Add(new Separator());
-
-        var topItem = new MenuItem { Header = "Top of dial" };
-        foreach (var (hour, label) in new (int, string)[] { (0, "Midnight (0)"), (12, "Noon (12)") })
-        {
-            int h = hour;
-            topItem.Items.Add(new MenuItem
-            {
-                Header = label,
-                IsCheckable = true,
-                IsChecked = _topHour == h
-            }.Also(item => item.Click += (_, _) =>
-            {
-                _topHour = h;
-                Build();
-            }));
-        }
-
-        menu.Items.Add(topItem);
 
         menu.Items.Add(new MenuItem
         {
