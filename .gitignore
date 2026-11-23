@@ -14,3 +14,7 @@
 # OS
 Thumbs.db
 desktop.ini
+
+# Claude Code project files (kept locally, not tracked)
+/CLAUDE.md
+/.claude/
