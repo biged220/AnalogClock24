@@ -69,6 +69,7 @@ public partial class MainWindow : Window
     private ClockTheme _theme = TrinzicTheme;
 
     private Line _hourHand = null!;
+    private Polygon _hourHandNeedle = null!;
     private Line _minuteHand = null!;
     private Line _secondHand = null!;
     private Path _dayArc = null!;
@@ -324,10 +325,12 @@ public partial class MainWindow : Window
     private void InitHands()
     {
         _hourHand = CreateHand(_theme.Major, 4.5);
+        _hourHandNeedle = CreateTaperedHand(_theme.Major);
         _minuteHand = CreateHand(_theme.Semi, 2.5);
         _secondHand = CreateHand(_theme.Accent, 1.5);
 
         RootCanvas.Children.Add(_hourHand);
+        RootCanvas.Children.Add(_hourHandNeedle);
         RootCanvas.Children.Add(_minuteHand);
         RootCanvas.Children.Add(_secondHand);
 
@@ -345,6 +348,9 @@ public partial class MainWindow : Window
 
     private void ApplyHandVisibility()
     {
+        _hourHand.Visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible;
+        _hourHandNeedle.Visibility = _hourHandOnly ? Visibility.Visible : Visibility.Collapsed;
+
         var visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible;
         _minuteHand.Visibility = visibility;
         _secondHand.Visibility = visibility;
@@ -382,6 +388,11 @@ public partial class MainWindow : Window
         StrokeEndLineCap = PenLineCap.Round
     };
 
+    private static Polygon CreateTaperedHand(Color color) => new()
+    {
+        Fill = new SolidColorBrush(color)
+    };
+
     private void Tick()
     {
         var now = DateTime.Now;
@@ -390,7 +401,9 @@ public partial class MainWindow : Window
         double s = now.Second + now.Millisecond / 1000.0;
 
         if (_hourHandOnly)
-            SetHand(_hourHand, AngleForHour(h), tipR: 112, tailR: -22); // matches second hand's reach
+            // Tapered needle so the single hand comes to a point, like a slow-watch dial (see ReferenceImages/Slow24.jpg).
+            // tipR 116 = R - 12, the inner radius of the semi tick marks (see DrawFace), so the tip just touches them.
+            SetTaperedHand(_hourHandNeedle, AngleForHour(h), tipR: 116, tailR: -22, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
         else
             SetHand(_hourHand, AngleForHour(h), tipR: 72, tailR: -12);
         SetHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 100, tailR: -15);
@@ -408,6 +421,30 @@ public partial class MainWindow : Window
         hand.Y1 = Cy - tailR * cos;
         hand.X2 = Cx + tipR * sin;
         hand.Y2 = Cy - tipR * cos;
+    }
+
+    // Pentagon (tip - shoulder - tail-right - tail-left - shoulder) so the hand is
+    // widest near the center cap, tapers to a point at the tip, and ends in a flat
+    // cut edge at the tail instead of the uniform-width, round-capped look of SetHand.
+    private static void SetTaperedHand(Polygon hand, double angle, double tipR, double tailR, double shoulderR, double halfWidth, double tailHalfWidth)
+    {
+        double dx = Math.Sin(angle);
+        double dy = -Math.Cos(angle);
+        double px = Math.Cos(angle);
+        double py = Math.Sin(angle);
+
+        Point At(double r) => new(Cx + r * dx, Cy + r * dy);
+        Point shoulder = At(shoulderR);
+        Point tail = At(tailR);
+
+        hand.Points = new PointCollection
+        {
+            At(tipR),
+            new Point(shoulder.X + px * halfWidth, shoulder.Y + py * halfWidth),
+            new Point(tail.X + px * tailHalfWidth, tail.Y + py * tailHalfWidth),
+            new Point(tail.X - px * tailHalfWidth, tail.Y - py * tailHalfWidth),
+            new Point(shoulder.X - px * halfWidth, shoulder.Y - py * halfWidth)
+        };
     }
 
     private void Canvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => DragMove();
