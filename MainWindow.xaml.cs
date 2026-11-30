@@ -25,15 +25,14 @@ public partial class MainWindow : Window
     private const double Cy = 150;
     private const double R = 128;
 
-    // Three-hand face only (see DrawThreeHandDial): ring 3 radius, hour number labels and the
-    // date complication. Ring 4 (inner hour ticks): outer bound and tick length - longer than
+    // Three-hand face only (see DrawThreeHandDial): ring 2 radius, hour number labels and the
+    // date complication. Ring 3 (inner hour ticks): outer bound and tick length - longer than
     // the 6px minute/second ticks, but short enough not to dominate. The hour hand's tip stops
-    // at the midpoint of these ticks (see Tick()).
+    // just short of these ticks (see Tick()).
     private const double HourLabelR = 86;
     private const double InnerHourTickOuterR = 70;
     private const double InnerHourTickLength = 9;
     private const double InnerHourTickInnerR = InnerHourTickOuterR - InnerHourTickLength;
-    private const double HourHandThickness = 4.5;
 
     private int _majorCount = 3;
     private int _semiCount = 24;
@@ -81,14 +80,17 @@ public partial class MainWindow : Window
 
     private ClockTheme _theme = TrinzicTheme;
 
-    private Line _hourHand = null!;
-    private Polygon _hourHandNeedle = null!;
-    private Line _minuteHand = null!;
-    private Line _secondHand = null!;
+    // All three hands are the tapered kite shape (see SetTaperedHand) - including the hour hand,
+    // which is reused as-is between the single-hand needle and the three-hand face (just with
+    // different tip/tail radii per Tick()), since the shape itself is identical either way.
+    private Polygon _hourHand = null!;
+    private Polygon _minuteHand = null!;
+    private Polygon _secondHand = null!;
     private Path _dayArc = null!;
     private Path _nightArc = null!;
     private Rectangle _dateBackdrop = null!;
     private TextBlock _dateText = null!;
+    private TextBlock _timeZoneText = null!;
     private DispatcherTimer _timer = null!;
 
     public MainWindow()
@@ -107,6 +109,7 @@ public partial class MainWindow : Window
         DrawFace();
         InitDaylightArc();
         InitDateComplication();
+        InitTimeZoneComplication();
         InitHands();
         Tick();
     }
@@ -198,16 +201,14 @@ public partial class MainWindow : Window
         }
     }
 
-    // Three-hand face: four concentric rings, outer to inner -
-    //  1) 60 minute/second ticks, uniform length, every 5th brighter
-    //  2) minute/second number labels (5, 10, ... 60)
-    //  3) hour number labels (per Major marks) - the date complication shares this ring
-    //  4) hour tick marks only (per Semi marks), no labels
+    // Three-hand face: concentric rings, outer to inner -
+    //  1) 60 minute/second ticks, uniform length, every 5th brighter and thicker
+    //  2) hour number labels (per Major marks) - the date complication shares this ring
+    //  3) hour tick marks only (per Semi marks), no labels
     // Modeled on ReferenceImages/HamiltonGCT_Face.jpg and the Longines GMT dial examples.
     private void DrawThreeHandDial()
     {
         DrawMinuteSecondTicks();
-        DrawMinuteSecondLabels();
         DrawHourLabels();
         DrawInnerHourTicks();
     }
@@ -221,22 +222,14 @@ public partial class MainWindow : Window
         {
             bool isMajor = i % 5 == 0;
             double angle = i / 60.0 * 2 * Math.PI;
-            AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, 1.5);
+            AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2.5 : 1);
         }
-    }
-
-    private void DrawMinuteSecondLabels()
-    {
-        const double labelR = R - 20;
-        for (int i = 0; i < 60; i += 5)
-            AddLabel((i == 0 ? 60 : i).ToString(), i / 60.0 * 2 * Math.PI, labelR, 8, _theme.Semi);
     }
 
     private void DrawHourLabels()
     {
         int majorHourInterval = 24 / _majorCount;
-        // Floor of 10 so hour labels stay larger than the minute/second labels (font size 9,
-        // see DrawMinuteSecondLabels) even at the densest Major marks setting (24).
+        // Floor of 10 so labels stay legible even at the densest Major marks setting (24).
         double fontSize = _majorCount <= 4 ? 12 :
             _majorCount <= 6 ? 11 : 10;
 
@@ -422,15 +415,57 @@ public partial class MainWindow : Window
         Canvas.SetTop(_dateText, DateBoxTopY() + (20 - _dateText.DesiredSize.Height) / 2);
     }
 
+    // Three-hand face only: a bold local time zone abbreviation above center, in the same spot
+    // as "G.C.T." on ReferenceImages/HamiltonGCT_Face.jpg. Unlike that dial's static engraving,
+    // this is computed live so it tracks DST changes (e.g. "C.S.T." -> "C.D.T.").
+    private void InitTimeZoneComplication()
+    {
+        _timeZoneText = new TextBlock
+        {
+            Foreground = new SolidColorBrush(_theme.Major),
+            FontSize = 11,
+            FontFamily = new FontFamily("Segoe UI"),
+            FontWeight = FontWeights.Bold,
+            Visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible
+        };
+        RootCanvas.Children.Add(_timeZoneText);
+    }
+
+    private void UpdateTimeZoneComplication(DateTime now)
+    {
+        if (_hourHandOnly) return;
+
+        string text = TimeZoneAbbreviation(now);
+        if (_timeZoneText.Text != text)
+        {
+            _timeZoneText.Text = text;
+            _timeZoneText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        }
+
+        Canvas.SetLeft(_timeZoneText, Cx - _timeZoneText.DesiredSize.Width / 2);
+        Canvas.SetTop(_timeZoneText, Cy - 45 - _timeZoneText.DesiredSize.Height / 2);
+    }
+
+    // Builds a dotted abbreviation from the initials of the active zone name
+    // (e.g. "Central Standard Time" -> "C.S.T."), matching the G.C.T. reference's style.
+    private static string TimeZoneAbbreviation(DateTime now)
+    {
+        var tz = TimeZoneInfo.Local;
+        string name = tz.IsDaylightSavingTime(now) ? tz.DaylightName : tz.StandardName;
+
+        string abbreviation = "";
+        foreach (string word in name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            abbreviation += char.ToUpperInvariant(word[0]) + ".";
+        return abbreviation;
+    }
+
     private void InitHands()
     {
-        _hourHand = CreateHand(_theme.Major, HourHandThickness);
-        _hourHandNeedle = CreateTaperedHand(_theme.Major);
-        _minuteHand = CreateHand(_theme.Semi, 2.5);
-        _secondHand = CreateHand(_theme.Accent, 1.5);
+        _hourHand = CreateTaperedHand(_theme.Major);
+        _minuteHand = CreateTaperedHand(_theme.Semi);
+        _secondHand = CreateTaperedHand(_theme.Accent);
 
         RootCanvas.Children.Add(_hourHand);
-        RootCanvas.Children.Add(_hourHandNeedle);
         RootCanvas.Children.Add(_minuteHand);
         RootCanvas.Children.Add(_secondHand);
 
@@ -448,9 +483,7 @@ public partial class MainWindow : Window
 
     private void ApplyHandVisibility()
     {
-        _hourHand.Visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible;
-        _hourHandNeedle.Visibility = _hourHandOnly ? Visibility.Visible : Visibility.Collapsed;
-
+        // Hour hand is always visible - it's reused as-is (see field comment) between modes.
         var visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible;
         _minuteHand.Visibility = visibility;
         _secondHand.Visibility = visibility;
@@ -480,14 +513,6 @@ public partial class MainWindow : Window
         Build();
     }
 
-    private static Line CreateHand(Color color, double thickness) => new()
-    {
-        Stroke = new SolidColorBrush(color),
-        StrokeThickness = thickness,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round
-    };
-
     private static Polygon CreateTaperedHand(Color color) => new()
     {
         Fill = new SolidColorBrush(color)
@@ -503,34 +528,23 @@ public partial class MainWindow : Window
         if (_hourHandOnly)
             // Tapered needle so the single hand comes to a point, like a slow-watch dial (see ReferenceImages/Slow24.jpg).
             // tipR 116 = R - 12, the inner radius of the semi tick marks in DrawSingleHandDial, so the tip just touches them.
-            SetTaperedHand(_hourHandNeedle, AngleForHour(h), tipR: 116, tailR: -22, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
+            SetTaperedHand(_hourHand, AngleForHour(h), tipR: 116, tailR: -22, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
         else
-            // Hour hand tip stops 3px short of the hour tick ring's inner edge (ring 4). The
-            // line's round end cap visually extends the tip by half its stroke thickness, so
-            // that's subtracted here too - otherwise the cap would bleed into the tick and
-            // erase the gap. Minute/second hands reach past the hour-label ring into the outer
-            // minute/second ring (ring 1).
-            SetHand(_hourHand, AngleForHour(h), tipR: InnerHourTickInnerR - 3 - HourHandThickness / 2, tailR: -12);
-        SetHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15);
-        SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22);
+            // Hour hand tip stops 3px short of the inner hour tick ring (ring 3). Unlike a
+            // stroked Line, a filled Polygon's tip ends exactly at its vertex - no end-cap
+            // bleed to compensate for. Minute/second hands reach past the hour-label ring into
+            // the outer minute/second ring (ring 1).
+            SetTaperedHand(_hourHand, AngleForHour(h), tipR: InnerHourTickInnerR - 3, tailR: -12, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
+        SetTaperedHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15, shoulderR: 10, halfWidth: 1.25, tailHalfWidth: 1.25);
+        SetTaperedHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22, shoulderR: 10, halfWidth: 0.75, tailHalfWidth: 0.75);
 
         UpdateDateComplication(now);
+        UpdateTimeZoneComplication(now);
         UpdateDaylightArc();
     }
 
-    private static void SetHand(Line hand, double angle, double tipR, double tailR)
-    {
-        double sin = Math.Sin(angle);
-        double cos = Math.Cos(angle);
-        hand.X1 = Cx + tailR * sin;
-        hand.Y1 = Cy - tailR * cos;
-        hand.X2 = Cx + tipR * sin;
-        hand.Y2 = Cy - tipR * cos;
-    }
-
-    // Pentagon (tip - shoulder - tail-right - tail-left - shoulder) so the hand is
-    // widest near the center cap, tapers to a point at the tip, and ends in a flat
-    // cut edge at the tail instead of the uniform-width, round-capped look of SetHand.
+    // Pentagon (tip - shoulder - tail-right - tail-left - shoulder) so the hand is widest
+    // near the center cap, tapers to a point at the tip, and ends in a flat cut edge at the tail.
     private static void SetTaperedHand(Polygon hand, double angle, double tipR, double tailR, double shoulderR, double halfWidth, double tailHalfWidth)
     {
         double dx = Math.Sin(angle);
