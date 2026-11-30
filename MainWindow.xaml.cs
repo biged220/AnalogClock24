@@ -26,19 +26,24 @@ public partial class MainWindow : Window
     private const double R = 128;
 
     // Three-hand face only (see DrawThreeHandDial): ring 3 radius, hour number labels and the
-    // date complication. Ring 4 (inner hour ticks) outer bound; the hour hand's tip stays here.
+    // date complication. Ring 4 (inner hour ticks): outer bound and tick length - longer than
+    // the 6px minute/second ticks, but short enough not to dominate. The hour hand's tip stops
+    // at the midpoint of these ticks (see Tick()).
     private const double HourLabelR = 86;
     private const double InnerHourTickOuterR = 70;
+    private const double InnerHourTickLength = 9;
+    private const double InnerHourTickInnerR = InnerHourTickOuterR - InnerHourTickLength;
+    private const double HourHandThickness = 4.5;
 
     private int _majorCount = 3;
-    private int _semiCount = 12;
+    private int _semiCount = 24;
     private int _topHour = 0;
     private bool _hourHandOnly;
 
     // Hour-hand-only mode temporarily densifies the single dial (see ToggleHourHandOnly);
     // these hold the three-hand settings to restore when it's toggled back off.
     private int _preSingleHandMajorCount = 3;
-    private int _preSingleHandSemiCount = 12;
+    private int _preSingleHandSemiCount = 24;
     private int _preSingleHandTopHour = 0;
 
     private bool _showDate = true;
@@ -224,16 +229,16 @@ public partial class MainWindow : Window
     {
         const double labelR = R - 20;
         for (int i = 0; i < 60; i += 5)
-            AddLabel((i == 0 ? 60 : i).ToString(), i / 60.0 * 2 * Math.PI, labelR, 9, _theme.Semi);
+            AddLabel((i == 0 ? 60 : i).ToString(), i / 60.0 * 2 * Math.PI, labelR, 8, _theme.Semi);
     }
 
     private void DrawHourLabels()
     {
         int majorHourInterval = 24 / _majorCount;
+        // Floor of 10 so hour labels stay larger than the minute/second labels (font size 9,
+        // see DrawMinuteSecondLabels) even at the densest Major marks setting (24).
         double fontSize = _majorCount <= 4 ? 12 :
-            _majorCount <= 6 ? 11 :
-            _majorCount <= 8 ? 10 :
-            _majorCount <= 12 ? 9 : 8;
+            _majorCount <= 6 ? 11 : 10;
 
         for (int i = 0; i < _majorCount; i++)
         {
@@ -247,7 +252,7 @@ public partial class MainWindow : Window
         if (_semiCount <= 0) return;
 
         const double outerR = InnerHourTickOuterR;
-        const double innerR = InnerHourTickOuterR - 14;
+        const double innerR = InnerHourTickInnerR;
         const int totalSteps = 24; // Major/Semi marks counts are both divisors of 24.
         int majorStepInterval = totalSteps / _majorCount;
         int semiStepInterval = totalSteps / _semiCount;
@@ -419,7 +424,7 @@ public partial class MainWindow : Window
 
     private void InitHands()
     {
-        _hourHand = CreateHand(_theme.Major, 4.5);
+        _hourHand = CreateHand(_theme.Major, HourHandThickness);
         _hourHandNeedle = CreateTaperedHand(_theme.Major);
         _minuteHand = CreateHand(_theme.Semi, 2.5);
         _secondHand = CreateHand(_theme.Accent, 1.5);
@@ -500,9 +505,12 @@ public partial class MainWindow : Window
             // tipR 116 = R - 12, the inner radius of the semi tick marks in DrawSingleHandDial, so the tip just touches them.
             SetTaperedHand(_hourHandNeedle, AngleForHour(h), tipR: 116, tailR: -22, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
         else
-            // Hour hand tip stays at the inner hour tick ring (ring 4); minute/second hands reach
-            // past the hour-label ring into the outer minute/second ring (ring 1).
-            SetHand(_hourHand, AngleForHour(h), tipR: InnerHourTickOuterR, tailR: -12);
+            // Hour hand tip stops 3px short of the hour tick ring's inner edge (ring 4). The
+            // line's round end cap visually extends the tip by half its stroke thickness, so
+            // that's subtracted here too - otherwise the cap would bleed into the tick and
+            // erase the gap. Minute/second hands reach past the hour-label ring into the outer
+            // minute/second ring (ring 1).
+            SetHand(_hourHand, AngleForHour(h), tipR: InnerHourTickInnerR - 3 - HourHandThickness / 2, tailR: -12);
         SetHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15);
         SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22);
 
