@@ -28,9 +28,10 @@ public partial class MainWindow : Window
     // Three-hand face only (see DrawThreeHandDial): ring 2 radius, hour number labels and the
     // date complication. Ring 3 (inner hour ticks): outer bound and tick length - longer than
     // the 6px minute/second ticks, but short enough not to dominate. The hour hand's tip stops
-    // just short of these ticks (see Tick()).
-    private const double HourLabelR = 86;
-    private const double InnerHourTickOuterR = 70;
+    // just short of these ticks (see Tick()). Both pushed outward from their original radii now
+    // that there's no minute-label ring between them and the outer minute/second tick ring.
+    private const double HourLabelR = 102;
+    private const double InnerHourTickOuterR = 88;
     private const double InnerHourTickLength = 9;
     private const double InnerHourTickInnerR = InnerHourTickOuterR - InnerHourTickLength;
 
@@ -83,12 +84,13 @@ public partial class MainWindow : Window
 
     private ClockTheme _theme = TrinzicTheme;
 
-    // All three hands are the tapered kite shape (see SetTaperedHand) - including the hour hand,
-    // which is reused as-is between the single-hand needle and the three-hand face (just with
-    // different tip/tail radii per Tick()), since the shape itself is identical either way.
+    // Hour and minute hands are the tapered kite shape (see SetTaperedHand). The hour hand is
+    // reused as-is between the single-hand needle and the three-hand face (just with different
+    // tip/tail radii per Tick()), since the shape itself is identical either way. Second hand
+    // is back to its original uniform-width, round-capped Line (see CreateHand/SetHand).
     private Polygon _hourHand = null!;
     private Polygon _minuteHand = null!;
-    private Polygon _secondHand = null!;
+    private Line _secondHand = null!;
     private Path _dayArc = null!;
     private Path _nightArc = null!;
     private Rectangle _dateBackdrop = null!;
@@ -468,7 +470,7 @@ public partial class MainWindow : Window
     {
         _hourHand = CreateTaperedHand(_theme.Major);
         _minuteHand = CreateTaperedHand(_theme.Semi);
-        _secondHand = CreateTaperedHand(_theme.Accent);
+        _secondHand = CreateHand(_theme.Accent, 1.5);
 
         RootCanvas.Children.Add(_hourHand);
         RootCanvas.Children.Add(_minuteHand);
@@ -518,6 +520,14 @@ public partial class MainWindow : Window
         Build();
     }
 
+    private static Line CreateHand(Color color, double thickness) => new()
+    {
+        Stroke = new SolidColorBrush(color),
+        StrokeThickness = thickness,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round
+    };
+
     private static Polygon CreateTaperedHand(Color color) => new()
     {
         Fill = new SolidColorBrush(color)
@@ -541,11 +551,21 @@ public partial class MainWindow : Window
             // the outer minute/second ring (ring 1).
             SetTaperedHand(_hourHand, AngleForHour(h), tipR: InnerHourTickInnerR - 3, tailR: -12, shoulderR: 10, halfWidth: 2.25, tailHalfWidth: 2.25);
         SetTaperedHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15, shoulderR: 10, halfWidth: 1.25, tailHalfWidth: 1.25);
-        SetTaperedHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22, shoulderR: 10, halfWidth: 0.75, tailHalfWidth: 0.75);
+        SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22);
 
         UpdateDateComplication(now);
         UpdateTimeZoneComplication(now);
         UpdateDaylightArc();
+    }
+
+    private static void SetHand(Line hand, double angle, double tipR, double tailR)
+    {
+        double sin = Math.Sin(angle);
+        double cos = Math.Cos(angle);
+        hand.X1 = Cx + tailR * sin;
+        hand.Y1 = Cy - tailR * cos;
+        hand.X2 = Cx + tipR * sin;
+        hand.Y2 = Cy - tipR * cos;
     }
 
     // Pentagon (tip - shoulder - tail-right - tail-left - shoulder) so the hand is widest
