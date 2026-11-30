@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace AnalogClock24;
 
-public sealed record LocationResult(double Latitude, double Longitude, string Label);
+public sealed record LocationResult(double Latitude, double Longitude, string Label, string? TimeZoneId);
 
 internal static class LocationProvider
 {
@@ -32,9 +32,11 @@ internal static class LocationProvider
             string city = GetString(root, "city");
             string region = GetString(root, "region");
             string country = GetString(root, "country");
+            string? timeZoneId = root.TryGetProperty("timezone", out var tzProp) ? GetString(tzProp, "id") : null;
 
             string label = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label);
+            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label,
+                string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
         }
         catch
         {
@@ -59,9 +61,11 @@ internal static class LocationProvider
             string city = GetString(root, "city");
             string region = GetString(root, "region");
             string country = GetString(root, "country_name");
+            string timeZoneId = GetString(root, "timezone");
 
             string label = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label);
+            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label,
+                string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
         }
         catch
         {
@@ -108,9 +112,31 @@ internal static class LocationProvider
             string name = GetString(best, "name");
             string admin1 = GetString(best, "admin1");
             string countryName = GetString(best, "country");
+            string timeZoneId = GetString(best, "timezone");
 
             string label = string.Join(", ", new[] { name, admin1, countryName }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label);
+            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label,
+                string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // Used for manually-entered coordinates, which have no city/geocoding result to pull a
+    // time zone from. Open-Meteo's forecast endpoint resolves whatever lat/long it's given to
+    // an IANA time zone id via "timezone=auto", regardless of what data fields are requested.
+    public static async Task<string?> TryResolveTimeZoneAsync(double latitude, double longitude)
+    {
+        try
+        {
+            string url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&timezone=auto&current_weather=true";
+            using var stream = await Http.GetStreamAsync(url);
+            using var doc = await JsonDocument.ParseAsync(stream);
+
+            string timeZoneId = GetString(doc.RootElement, "timezone");
+            return string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId;
         }
         catch
         {

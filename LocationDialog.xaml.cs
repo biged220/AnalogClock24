@@ -39,7 +39,8 @@ public partial class LocationDialog : Window
             if (double.TryParse(LatBox.Text, out double lat) && double.TryParse(LonBox.Text, out double lon)
                 && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
             {
-                result = new LocationResult(lat, lon, $"{lat:F2}, {lon:F2}");
+                string? timeZoneId = await LocationProvider.TryResolveTimeZoneAsync(lat, lon);
+                result = new LocationResult(lat, lon, $"{lat:F2}, {lon:F2}", timeZoneId);
             }
         }
 

@@ -51,6 +51,9 @@ public partial class MainWindow : Window
     private double? _latitude = 30.07994;
     private double? _longitude = -95.41716;
     private string? _locationLabel = "Spring, Texas, United States";
+    // When set, the clock (hands, date, time zone badge, and the daylight arc) shows this
+    // location's local time instead of the PC's - null falls back to TimeZoneInfo.Local.
+    private TimeZoneInfo? _locationTimeZone;
 
     // Trinzic: Sunrise Orange / Midnight Gray / Cloud family.
     private static readonly ClockTheme TrinzicTheme = new(
@@ -322,8 +325,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var now = DateTime.Now;
-        double utcOffset = TimeZoneInfo.Local.GetUtcOffset(now).TotalHours;
+        var now = CurrentDisplayTime();
+        // Use the location's own UTC offset, not the PC's - otherwise sunrise/sunset would be
+        // computed for the picked location's coordinates using the wrong civil-time frame.
+        double utcOffset = (_locationTimeZone ?? TimeZoneInfo.Local).GetUtcOffset(DateTime.UtcNow).TotalHours;
 
         if (!SunCalculator.TryGetSunriseSunset(lat, lon, now, utcOffset, out double sunrise, out double sunset))
         {
@@ -435,7 +440,7 @@ public partial class MainWindow : Window
     {
         if (_hourHandOnly) return;
 
-        string text = TimeZoneAbbreviation(now);
+        string text = TimeZoneAbbreviation(_locationTimeZone ?? TimeZoneInfo.Local, now);
         if (_timeZoneText.Text != text)
         {
             _timeZoneText.Text = text;
@@ -446,11 +451,11 @@ public partial class MainWindow : Window
         Canvas.SetTop(_timeZoneText, Cy - 45 - _timeZoneText.DesiredSize.Height / 2);
     }
 
-    // Builds a dotted abbreviation from the initials of the active zone name
+    // Builds a dotted abbreviation from the initials of the active zone's name
     // (e.g. "Central Standard Time" -> "C.S.T."), matching the G.C.T. reference's style.
-    private static string TimeZoneAbbreviation(DateTime now)
+    // now is wall-clock time in tz's own frame (as returned by CurrentDisplayTime).
+    private static string TimeZoneAbbreviation(TimeZoneInfo tz, DateTime now)
     {
-        var tz = TimeZoneInfo.Local;
         string name = tz.IsDaylightSavingTime(now) ? tz.DaylightName : tz.StandardName;
 
         string abbreviation = "";
@@ -520,7 +525,7 @@ public partial class MainWindow : Window
 
     private void Tick()
     {
-        var now = DateTime.Now;
+        var now = CurrentDisplayTime();
         double h = now.Hour + now.Minute / 60.0 + now.Second / 3600.0;
         double m = now.Minute + now.Second / 60.0 + now.Millisecond / 60000.0;
         double s = now.Second + now.Millisecond / 1000.0;
@@ -715,10 +720,36 @@ public partial class MainWindow : Window
             _latitude = result.Latitude;
             _longitude = result.Longitude;
             _locationLabel = result.Label;
+            _locationTimeZone = ResolveTimeZone(result.TimeZoneId);
             _showDaylightArc = true;
-            UpdateDaylightArc();
+            Tick();
         }
     }
+
+    // Falls back to null (system local time) if no id was resolved for this location, or if
+    // the id isn't one .NET's tz database recognizes.
+    private static TimeZoneInfo? ResolveTimeZone(string? timeZoneId)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId)) return null;
+
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return null;
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return null;
+        }
+    }
+
+    // The time displayed everywhere on the clock - the picked location's local time if one
+    // with a resolved time zone is set, otherwise the PC's actual current local time.
+    private DateTime CurrentDisplayTime() =>
+        _locationTimeZone is { } tz ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz) : DateTime.Now;
 
     private void Window_SourceInitialized(object sender, EventArgs e)
     {
