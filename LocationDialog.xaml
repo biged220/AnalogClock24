@@ -10,7 +10,7 @@
 
         <RadioButton x:Name="AutoRadio" Content="Detect automatically (uses your IP address)" Foreground="#EFF3F9" GroupName="Mode" IsChecked="True" Checked="Mode_Changed"/>
         <RadioButton x:Name="CityRadio" Content="Enter a city" Foreground="#EFF3F9" GroupName="Mode" Margin="0,8,0,0" Checked="Mode_Changed"/>
-        <RadioButton x:Name="CoordRadio" Content="Enter coordinates" Foreground="#EFF3F9" GroupName="Mode" Margin="0,8,0,0" Checked="Mode_Changed"/>
+        <RadioButton x:Name="CoordinatesRadio" Content="Enter coordinates" Foreground="#EFF3F9" GroupName="Mode" Margin="0,8,0,0" Checked="Mode_Changed"/>
 
         <StackPanel x:Name="CityPanel" Margin="24,8,0,0" Visibility="Collapsed">
             <TextBlock Text="City" Foreground="#C5CCD5" FontSize="11"/>
@@ -21,7 +21,7 @@
             <TextBox x:Name="CountryBox" Margin="0,2,0,0"/>
         </StackPanel>
 
-        <StackPanel x:Name="CoordPanel" Margin="24,8,0,0" Visibility="Collapsed">
+        <StackPanel x:Name="CoordinatesPanel" Margin="24,8,0,0" Visibility="Collapsed">
             <TextBlock Text="Latitude (-90 to 90)" Foreground="#C5CCD5" FontSize="11"/>
             <TextBox x:Name="LatBox" Margin="0,2,0,6"/>
             <TextBlock Text="Longitude (-180 to 180)" Foreground="#C5CCD5" FontSize="11"/>

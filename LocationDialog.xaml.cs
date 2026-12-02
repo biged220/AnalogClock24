@@ -13,10 +13,10 @@ public partial class LocationDialog : Window
 
     private void Mode_Changed(object sender, RoutedEventArgs e)
     {
-        if (CityPanel is null || CoordPanel is null) return; // fires during InitializeComponent
+        if (CityPanel is null || CoordinatesPanel is null) return; // fires during InitializeComponent
 
         CityPanel.Visibility = CityRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        CoordPanel.Visibility = CoordRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        CoordinatesPanel.Visibility = CoordinatesRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OkButton_Click(object sender, RoutedEventArgs e)
@@ -34,7 +34,7 @@ public partial class LocationDialog : Window
         {
             result = await LocationProvider.TryGeocodeAsync(CityBox.Text, StateBox.Text, CountryBox.Text);
         }
-        else if (CoordRadio.IsChecked == true)
+        else if (CoordinatesRadio.IsChecked == true)
         {
             if (double.TryParse(LatBox.Text, out double lat) && double.TryParse(LonBox.Text, out double lon)
                 && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
