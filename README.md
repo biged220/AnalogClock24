@@ -20,7 +20,7 @@ Right-click the clock face for the full options menu. Left-click-drag moves the 
 ## Tech stack
 
 - .NET (`net10.0-windows7.0`), WPF (`UseWPF`)
-- No external NuGet packages - sunrise/sunset math (`SunCalculator.cs`) and geolocation (`LocationProvider.cs`, using ipwho.is / ipapi.co / Open-Meteo geocoding) are hand-rolled
+- No external NuGet packages - sunrise/sunset math (`SunCalculator.cs`) and geolocation (`LocationProvider.cs`, using endpoints configured in `LocationEndpoints.json`) are hand-rolled
 - Single project, no solution-spanning layers (there's no API/DataAccess/Shared split here - it's one small WPF app)
 
 ## Build & run
@@ -40,6 +40,7 @@ AnalogClock24/
 ├── MainWindow.xaml(.cs)       # The clock window: dial drawing, hands, context menu, drag/resize
 ├── LocationDialog.xaml(.cs)   # "Set location" dialog
 ├── LocationProvider.cs        # IP geolocation + city geocoding
+├── LocationEndpoints.json     # Configured geolocation and geocoding API endpoints
 ├── SunCalculator.cs           # Sunrise/sunset calculation
 └── ReferenceImages/           # Design reference photos/screenshots used as inspiration - not used at build/runtime
 ```

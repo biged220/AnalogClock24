@@ -9,4 +9,7 @@
     <RootNamespace>AnalogClock24</RootNamespace>
     <StartupObject>AnalogClock24.App</StartupObject>
   </PropertyGroup>
+  <ItemGroup>
+    <None Update="LocationEndpoints.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

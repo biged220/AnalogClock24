@@ -1,0 +1,6 @@
+{
+  "IpWhoIs": "https://ipwho.is/",
+  "IpApi": "https://ipapi.co/json/",
+  "Geocoding": "https://geocoding-api.open-meteo.com/v1/search",
+  "Forecast": "https://api.open-meteo.com/v1/forecast"
+}

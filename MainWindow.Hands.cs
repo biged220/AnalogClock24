@@ -52,8 +52,8 @@ public partial class MainWindow
 
     private static void SetHand(Line hand, double angle, double tipR, double tailR)
     {
-        double sin = Math.Sin(angle);
-        double cos = Math.Cos(angle);
+        var sin = Math.Sin(angle);
+        var cos = Math.Cos(angle);
         hand.X1 = Cx + tailR * sin;
         hand.Y1 = Cy - tailR * cos;
         hand.X2 = Cx + tipR * sin;
@@ -64,22 +64,22 @@ public partial class MainWindow
     // near the center cap, tapers to a point at the tip, and ends in a flat cut edge at the tail.
     private static void SetTaperedHand(Polygon hand, double angle, double tipR, double tailR, double shoulderR, double halfWidth, double tailHalfWidth)
     {
-        double dx = Math.Sin(angle);
-        double dy = -Math.Cos(angle);
-        double px = Math.Cos(angle);
-        double py = Math.Sin(angle);
+        var dx = Math.Sin(angle);
+        var dy = -Math.Cos(angle);
+        var px = Math.Cos(angle);
+        var py = Math.Sin(angle);
 
         Point At(double r) => new(Cx + r * dx, Cy + r * dy);
-        Point shoulder = At(shoulderR);
-        Point tail = At(tailR);
+        var shoulder = At(shoulderR);
+        var tail = At(tailR);
 
-        hand.Points = new PointCollection
-        {
+        hand.Points =
+        [
             At(tipR),
             new Point(shoulder.X + px * halfWidth, shoulder.Y + py * halfWidth),
             new Point(tail.X + px * tailHalfWidth, tail.Y + py * tailHalfWidth),
             new Point(tail.X - px * tailHalfWidth, tail.Y - py * tailHalfWidth),
             new Point(shoulder.X - px * halfWidth, shoulder.Y - py * halfWidth)
-        };
+        ];
     }
 }

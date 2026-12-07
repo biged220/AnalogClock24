@@ -8,8 +8,8 @@ internal static class SunCalculator
     public static bool TryGetSunriseSunset(double latitude, double longitude, DateTime localDate, double utcOffsetHours,
         out double sunriseHour, out double sunsetHour)
     {
-        bool riseOk = TryCalculate(latitude, longitude, localDate, utcOffsetHours, isSunrise: true, out sunriseHour);
-        bool setOk = TryCalculate(latitude, longitude, localDate, utcOffsetHours, isSunrise: false, out sunsetHour);
+        var riseOk = TryCalculate(latitude, longitude, localDate, utcOffsetHours, isSunrise: true, out sunriseHour);
+        var setOk = TryCalculate(latitude, longitude, localDate, utcOffsetHours, isSunrise: false, out sunsetHour);
         return riseOk && setOk;
     }
 
@@ -17,43 +17,43 @@ internal static class SunCalculator
         bool isSunrise, out double localHour)
     {
         localHour = 0;
-        int dayOfYear = date.DayOfYear;
-        double lngHour = longitude / 15.0;
-        double t = isSunrise
+        var dayOfYear = date.DayOfYear;
+        var lngHour = longitude / 15.0;
+        var t = isSunrise
             ? dayOfYear + ((6.0 - lngHour) / 24.0)
             : dayOfYear + ((18.0 - lngHour) / 24.0);
 
-        double m = (0.9856 * t) - 3.289;
-        double mRad = ToRad(m);
+        var m = (0.9856 * t) - 3.289;
+        var mRad = ToRad(m);
 
-        double l = m + (1.916 * Math.Sin(mRad)) + (0.020 * Math.Sin(2 * mRad)) + 282.634;
+        var l = m + (1.916 * Math.Sin(mRad)) + (0.020 * Math.Sin(2 * mRad)) + 282.634;
         l = NormalizeDegrees(l);
 
-        double ra = ToDeg(Math.Atan(0.91764 * Math.Tan(ToRad(l))));
+        var ra = ToDeg(Math.Atan(0.91764 * Math.Tan(ToRad(l))));
         ra = NormalizeDegrees(ra);
 
-        double lQuadrant = Math.Floor(l / 90.0) * 90.0;
-        double raQuadrant = Math.Floor(ra / 90.0) * 90.0;
+        var lQuadrant = Math.Floor(l / 90.0) * 90.0;
+        var raQuadrant = Math.Floor(ra / 90.0) * 90.0;
         ra += lQuadrant - raQuadrant;
         ra /= 15.0;
 
-        double sinDec = 0.39782 * Math.Sin(ToRad(l));
-        double cosDec = Math.Cos(Math.Asin(sinDec));
+        var sinDec = 0.39782 * Math.Sin(ToRad(l));
+        var cosDec = Math.Cos(Math.Asin(sinDec));
 
-        double cosH = (Math.Cos(ToRad(Zenith)) - (sinDec * Math.Sin(ToRad(latitude))))
-                      / (cosDec * Math.Cos(ToRad(latitude)));
+        var cosH = (Math.Cos(ToRad(Zenith)) - (sinDec * Math.Sin(ToRad(latitude))))
+                   / (cosDec * Math.Cos(ToRad(latitude)));
 
-        if (cosH > 1 || cosH < -1)
+        if (cosH is > 1 or < -1)
             return false; // sun never rises, or never sets, at this location on this date
 
-        double h = isSunrise
+        var h = isSunrise
             ? 360.0 - ToDeg(Math.Acos(cosH))
             : ToDeg(Math.Acos(cosH));
         h /= 15.0;
 
-        double tLocalMean = h + ra - (0.06571 * t) - 6.622;
+        var tLocalMean = h + ra - (0.06571 * t) - 6.622;
 
-        double ut = tLocalMean - lngHour;
+        var ut = tLocalMean - lngHour;
         ut = ((ut % 24.0) + 24.0) % 24.0;
 
         localHour = ((ut + utcOffsetHours) % 24.0 + 24.0) % 24.0;

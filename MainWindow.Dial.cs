@@ -16,6 +16,7 @@ public partial class MainWindow
     private const double InnerHourTickOuterR = 88;
     private const double InnerHourTickLength = 9;
     private const double InnerHourTickInnerR = InnerHourTickOuterR - InnerHourTickLength;
+    private const string FontFamilyName = "Bahnschrift";
 
     private void DrawFace()
     {
@@ -29,7 +30,7 @@ public partial class MainWindow
 
     private void DrawFaceBackdrop()
     {
-        // Alpha=1 makes every pixel non-transparent so WM_NCHITTEST always fires (required for edge resize)
+        // Alpha=1 makes every pixel non-transparent so wmNcHitTest always fires (required for edge resize)
         RootCanvas.Children.Add(new Rectangle
         {
             Width = 300,
@@ -69,35 +70,88 @@ public partial class MainWindow
     {
         // totalSteps generalizes beyond 24 so dense tick counts (e.g. 144, which doesn't
         // divide evenly per-hour) can be spaced as fractions of an hour.
-        int totalSteps = Math.Max(24, _semiCount);
-        int majorStepInterval = totalSteps / _majorCount;
-        int semiStepInterval = _semiCount > 0 ? totalSteps / _semiCount : 0;
+        var totalSteps = Math.Max(24, _semiCount);
+        var majorStepInterval = totalSteps / _majorCount;
+        var semiStepInterval = _semiCount > 0 ? totalSteps / _semiCount : 0;
 
         // Anchor the whole major/semi pattern so a major mark always lands on the top-of-dial hour.
-        int topHourStep = _topHour * totalSteps / 24;
+        var topHourStep = _topHour * totalSteps / 24;
 
-        for (int step = 0; step < totalSteps; step++)
+        DrawSingleHandTicks(totalSteps, majorStepInterval, semiStepInterval, topHourStep);
+        DrawSingleHandLabels();
+    }
+
+    private void DrawSingleHandTicks(int totalSteps, int majorStepInterval, int semiStepInterval, int topHourStep)
+    {
+        for (var step = 0; step < totalSteps; step++)
         {
-            int anchoredStep = ((step - topHourStep) % totalSteps + totalSteps) % totalSteps;
-            bool isMajor = anchoredStep % majorStepInterval == 0;
-            bool isSemi = semiStepInterval > 0 && anchoredStep % semiStepInterval == 0 && !isMajor;
+            var anchoredStep = AnchorSingleHandStep(step, topHourStep, totalSteps);
+            var isMajor = anchoredStep % majorStepInterval == 0;
+            var isSemi = semiStepInterval > 0 && anchoredStep % semiStepInterval == 0 && !isMajor;
 
-            double angle = AngleForHour(step * 24.0 / totalSteps);
-            double outerR = R - 3;
-            double innerR = isMajor ? R - 20 : isSemi ? R - 12 : R - 7;
-            var color = isMajor ? _theme.Major : isSemi ? _theme.Semi : _theme.FaceStroke;
+            var angle = AngleForHour(step * 24.0 / totalSteps);
+            double innerR;
 
-            AddTick(angle, outerR, innerR, color, isMajor ? 2.5 : 1);
+            if (isMajor)
+            {
+                innerR = R - 20;
+            }
+            else if (isSemi)
+            {
+                innerR = R - 12;
+            }
+            else
+            {
+                innerR = R - 7;
+            }
+
+            var color = _theme.FaceStroke;
+            if (isMajor)
+            {
+                color = _theme.Major;
+            }
+            else if (isSemi)
+            {
+                color = _theme.Semi;
+            }
+
+            AddTick(angle, R - 3, innerR, color, isMajor ? 2.5 : 1);
+        }
+    }
+
+    private static int AnchorSingleHandStep(int step, int topHourStep, int totalSteps)
+    {
+        return ((step - topHourStep) % totalSteps + totalSteps) % totalSteps;
+    }
+
+    private void DrawSingleHandLabels()
+    {
+        var majorHourInterval = 24 / _majorCount;
+        double fontSize;
+        if (_majorCount <= 4)
+        {
+            fontSize = 14;
+        }
+        else if (_majorCount <= 6)
+        {
+            fontSize = 13;
+        }
+        else if (_majorCount <= 8)
+        {
+            fontSize = 12;
+        }
+        else if (_majorCount <= 12)
+        {
+            fontSize = 11;
+        }
+        else
+        {
+            fontSize = 9;
         }
 
-        int majorHourInterval = 24 / _majorCount;
-        double fontSize = _majorCount <= 4 ? 14 :
-            _majorCount <= 6 ? 13 :
-            _majorCount <= 8 ? 12 :
-            _majorCount <= 12 ? 11 : 9;
-        for (int i = 0; i < _majorCount; i++)
+        for (var i = 0; i < _majorCount; i++)
         {
-            int hour = (_topHour + i * majorHourInterval) % 24;
+            var hour = (_topHour + i * majorHourInterval) % 24;
             AddLabel(hour.ToString(), AngleForHour(hour), labelR: R - 33, fontSize);
         }
     }
@@ -119,24 +173,35 @@ public partial class MainWindow
         const double outerR = R - 3;
         const double innerR = R - 9;
 
-        for (int i = 0; i < 60; i++)
+        for (var i = 0; i < 60; i++)
         {
-            bool isMajor = i % 5 == 0;
-            double angle = i / 60.0 * 2 * Math.PI;
+            var isMajor = i % 5 == 0;
+            var angle = i / 60.0 * 2 * Math.PI;
             AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2.5 : 1);
         }
     }
 
     private void DrawHourLabels()
     {
-        int majorHourInterval = 24 / _majorCount;
+        var majorHourInterval = 24 / _majorCount;
         // Floor of 10 so labels stay legible even at the densest Major marks setting (24).
-        double fontSize = _majorCount <= 4 ? 12 :
-            _majorCount <= 6 ? 11 : 10;
-
-        for (int i = 0; i < _majorCount; i++)
+        double fontSize;
+        if (_majorCount <= 4)
         {
-            int hour = (_topHour + i * majorHourInterval) % 24;
+            fontSize = 12;
+        }
+        else if (_majorCount <= 6)
+        {
+            fontSize = 11;
+        }
+        else
+        {
+            fontSize = 10;
+        }
+
+        for (var i = 0; i < _majorCount; i++)
+        {
+            var hour = (_topHour + i * majorHourInterval) % 24;
             AddLabel(hour.ToString(), AngleForHour(hour), HourLabelR, fontSize);
         }
     }
@@ -148,24 +213,24 @@ public partial class MainWindow
         const double outerR = InnerHourTickOuterR;
         const double innerR = InnerHourTickInnerR;
         const int totalSteps = 24; // Major/Semi marks counts are both divisors of 24.
-        int majorStepInterval = totalSteps / _majorCount;
-        int semiStepInterval = totalSteps / _semiCount;
+        var majorStepInterval = totalSteps / _majorCount;
+        var semiStepInterval = totalSteps / _semiCount;
 
-        for (int step = 0; step < totalSteps; step++)
+        for (var step = 0; step < totalSteps; step++)
         {
             // Anchor to the top-of-dial hour, same as the hour number labels above.
-            int anchoredStep = ((step - _topHour) % totalSteps + totalSteps) % totalSteps;
+            var anchoredStep = ((step - _topHour) % totalSteps + totalSteps) % totalSteps;
             if (anchoredStep % semiStepInterval != 0) continue;
 
-            bool isMajor = anchoredStep % majorStepInterval == 0;
+            var isMajor = anchoredStep % majorStepInterval == 0;
             AddTick(AngleForHour(step), outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2 : 1);
         }
     }
 
     private void AddTick(double angle, double outerR, double innerR, Color color, double thickness)
     {
-        double sin = Math.Sin(angle);
-        double cos = Math.Cos(angle);
+        var sin = Math.Sin(angle);
+        var cos = Math.Cos(angle);
         RootCanvas.Children.Add(new Line
         {
             X1 = Cx + outerR * sin, Y1 = Cy - outerR * cos,
@@ -179,15 +244,15 @@ public partial class MainWindow
 
     private void AddLabel(string text, double angle, double labelR, double fontSize, Color? color = null)
     {
-        double lx = Cx + labelR * Math.Sin(angle);
-        double ly = Cy - labelR * Math.Cos(angle);
+        var lx = Cx + labelR * Math.Sin(angle);
+        var ly = Cy - labelR * Math.Cos(angle);
 
         var tb = new TextBlock
         {
             Text = text,
             Foreground = new SolidColorBrush(color ?? _theme.Major),
             FontSize = fontSize,
-            FontFamily = new FontFamily("Segoe UI"),
+            FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.SemiBold
         };
         tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

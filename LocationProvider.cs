@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.IO;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 
 namespace AnalogClock24;
@@ -7,18 +10,20 @@ public sealed record LocationResult(double Latitude, double Longitude, string La
 
 internal static class LocationProvider
 {
+    private const string TimeZoneProperty = "timezone";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly Lazy<EndpointConfiguration> Endpoints = new(LoadEndpoints);
 
     public static async Task<LocationResult?> TryDetectFromIpAsync()
     {
-        return await TryIpwhoIsAsync() ?? await TryIpapiCoAsync();
+        return await TryIpwhoIsAsync() ?? await TryIpApiCoAsync();
     }
 
     private static async Task<LocationResult?> TryIpwhoIsAsync()
     {
         try
         {
-            using var stream = await Http.GetStreamAsync("https://ipwho.is/");
+            await using var stream = await Http.GetStreamAsync(Endpoints.Value.IpWhoIs);
             using var doc = await JsonDocument.ParseAsync(stream);
             var root = doc.RootElement;
 
@@ -27,15 +32,18 @@ internal static class LocationProvider
             if (!root.TryGetProperty("latitude", out var latProp) || !root.TryGetProperty("longitude", out var lonProp))
                 return null;
 
-            double lat = latProp.GetDouble();
-            double lon = lonProp.GetDouble();
-            string city = GetString(root, "city");
-            string region = GetString(root, "region");
-            string country = GetString(root, "country");
-            string? timeZoneId = root.TryGetProperty("timezone", out var tzProp) ? GetString(tzProp, "id") : null;
+            var lat = latProp.GetDouble();
+            var lon = lonProp.GetDouble();
+            var city = GetString(root, "city");
+            var region = GetString(root, "region");
+            var country = GetString(root, "country");
+            var timeZoneId = root.TryGetProperty(TimeZoneProperty, out var tzProp) ? GetString(tzProp, "id") : null;
 
-            string label = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label,
+            var label = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            return new LocationResult(lat, lon,
+                string.IsNullOrWhiteSpace(label)
+                    ? new StringBuilder().Append(CultureInfo.CurrentCulture, $"{lat:F2}").Append(", ").Append(CultureInfo.CurrentCulture, $"{lon:F2}").ToString()
+                    : label,
                 string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
         }
         catch
@@ -44,11 +52,11 @@ internal static class LocationProvider
         }
     }
 
-    private static async Task<LocationResult?> TryIpapiCoAsync()
+    private static async Task<LocationResult?> TryIpApiCoAsync()
     {
         try
         {
-            using var stream = await Http.GetStreamAsync("https://ipapi.co/json/");
+            await using var stream = await Http.GetStreamAsync(Endpoints.Value.IpApi);
             using var doc = await JsonDocument.ParseAsync(stream);
             var root = doc.RootElement;
 
@@ -56,15 +64,18 @@ internal static class LocationProvider
             if (!root.TryGetProperty("latitude", out var latProp) || !root.TryGetProperty("longitude", out var lonProp))
                 return null;
 
-            double lat = latProp.GetDouble();
-            double lon = lonProp.GetDouble();
-            string city = GetString(root, "city");
-            string region = GetString(root, "region");
-            string country = GetString(root, "country_name");
-            string timeZoneId = GetString(root, "timezone");
+            var lat = latProp.GetDouble();
+            var lon = lonProp.GetDouble();
+            var city = GetString(root, "city");
+            var region = GetString(root, "region");
+            var country = GetString(root, "country_name");
+            var timeZoneId = GetString(root, TimeZoneProperty);
 
-            string label = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label,
+            var label = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            return new LocationResult(lat, lon,
+                string.IsNullOrWhiteSpace(label)
+                    ? new StringBuilder().Append(CultureInfo.CurrentCulture, $"{lat:F2}").Append(", ").Append(CultureInfo.CurrentCulture, $"{lon:F2}").ToString()
+                    : label,
                 string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
         }
         catch
@@ -82,46 +93,62 @@ internal static class LocationProvider
 
         try
         {
-            string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city.Trim())}&count=10&language=en&format=json";
-            using var stream = await Http.GetStreamAsync(url);
+            var url = new StringBuilder().Append(Endpoints.Value.Geocoding).Append("?name=")
+                .Append(Uri.EscapeDataString(city.Trim()))
+                .Append("&count=10&language=en&format=json")
+                .ToString();
+            await using var stream = await Http.GetStreamAsync(url);
             using var doc = await JsonDocument.ParseAsync(stream);
 
             if (!doc.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0)
                 return null;
 
-            JsonElement best = results[0];
-            if (!string.IsNullOrWhiteSpace(state) || !string.IsNullOrWhiteSpace(country))
-            {
-                foreach (var candidate in results.EnumerateArray())
-                {
-                    bool stateMatches = string.IsNullOrWhiteSpace(state) || Matches(GetString(candidate, "admin1"), state);
-                    bool countryMatches = string.IsNullOrWhiteSpace(country)
-                        || Matches(GetString(candidate, "country"), country)
-                        || Matches(GetString(candidate, "country_code"), country);
-
-                    if (stateMatches && countryMatches)
-                    {
-                        best = candidate;
-                        break;
-                    }
-                }
-            }
-
-            double lat = best.GetProperty("latitude").GetDouble();
-            double lon = best.GetProperty("longitude").GetDouble();
-            string name = GetString(best, "name");
-            string admin1 = GetString(best, "admin1");
-            string countryName = GetString(best, "country");
-            string timeZoneId = GetString(best, "timezone");
-
-            string label = string.Join(", ", new[] { name, admin1, countryName }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            return new LocationResult(lat, lon, string.IsNullOrWhiteSpace(label) ? $"{lat:F2}, {lon:F2}" : label,
-                string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
+            var best = FindBestCandidate(results, state, country);
+            return CreateLocationResult(best);
         }
         catch
         {
             return null;
         }
+    }
+
+    private static JsonElement FindBestCandidate(JsonElement results, string state, string country)
+    {
+        if (string.IsNullOrWhiteSpace(state) && string.IsNullOrWhiteSpace(country))
+            return results[0];
+
+        var matchingCandidate = results.EnumerateArray()
+            .FirstOrDefault(candidate => MatchesCandidate(candidate, state, country));
+        return matchingCandidate.ValueKind == JsonValueKind.Undefined ? results[0] : matchingCandidate;
+    }
+
+    private static bool MatchesCandidate(JsonElement candidate, string state, string country)
+    {
+        var stateMatches = string.IsNullOrWhiteSpace(state) || Matches(GetString(candidate, "admin1"), state);
+        var countryMatches = string.IsNullOrWhiteSpace(country)
+                             || Matches(GetString(candidate, "country"), country)
+                             || Matches(GetString(candidate, "country_code"), country);
+
+        return stateMatches && countryMatches;
+    }
+
+    private static LocationResult CreateLocationResult(JsonElement candidate)
+    {
+        var lat = candidate.GetProperty("latitude").GetDouble();
+        var lon = candidate.GetProperty("longitude").GetDouble();
+        var name = GetString(candidate, "name");
+        var admin1 = GetString(candidate, "admin1");
+        var countryName = GetString(candidate, "country");
+        var timeZoneId = GetString(candidate, TimeZoneProperty);
+
+        var label = string.Join(", ", new[] { name, admin1, countryName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        return new LocationResult(lat, lon,
+            string.IsNullOrWhiteSpace(label)
+                ? new StringBuilder().Append(CultureInfo.CurrentCulture, $"{lat:F2}")
+                    .Append(", ")
+                    .Append(CultureInfo.CurrentCulture, $"{lon:F2}").ToString()
+                : label,
+            string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId);
     }
 
     // Used for manually-entered coordinates, which have no city/geocoding result to pull a
@@ -131,11 +158,16 @@ internal static class LocationProvider
     {
         try
         {
-            string url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&timezone=auto&current_weather=true";
-            using var stream = await Http.GetStreamAsync(url);
+            var url = new StringBuilder().Append(Endpoints.Value.Forecast).Append("?latitude=")
+                .Append(latitude)
+                .Append("&longitude=")
+                .Append(longitude)
+                .Append("&timezone=auto&current_weather=true")
+                .ToString();
+            await using var stream = await Http.GetStreamAsync(url);
             using var doc = await JsonDocument.ParseAsync(stream);
 
-            string timeZoneId = GetString(doc.RootElement, "timezone");
+            var timeZoneId = GetString(doc.RootElement, TimeZoneProperty);
             return string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId;
         }
         catch
@@ -150,4 +182,27 @@ internal static class LocationProvider
 
     private static string GetString(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) ? value.GetString() ?? "" : "";
+
+    private static EndpointConfiguration LoadEndpoints()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "LocationEndpoints.json");
+        var json = File.ReadAllText(path);
+        var endpoints = JsonSerializer.Deserialize<EndpointConfiguration>(json)
+                        ?? throw new InvalidOperationException("Location endpoint configuration is empty.");
+
+        return new EndpointConfiguration(IpWhoIs: ValidateEndpoint(endpoints.IpWhoIs, nameof(endpoints.IpWhoIs)),
+            IpApi: ValidateEndpoint(endpoints.IpApi, nameof(endpoints.IpApi)),
+            Geocoding: ValidateEndpoint(endpoints.Geocoding, nameof(endpoints.Geocoding)),
+            Forecast: ValidateEndpoint(endpoints.Forecast, nameof(endpoints.Forecast)));
+    }
+
+    private static Uri ValidateEndpoint(Uri endpoint, string name)
+    {
+        if (!endpoint.IsAbsoluteUri || endpoint.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException($"Location endpoint '{name}' must be an HTTPS URI.");
+
+        return endpoint;
+    }
+
+    private sealed record EndpointConfiguration(Uri IpWhoIs, Uri IpApi, Uri Geocoding, Uri Forecast);
 }

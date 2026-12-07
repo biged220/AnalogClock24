@@ -28,7 +28,7 @@ public partial class MainWindow
         NightColor: Color.FromRgb(41, 44, 48));
 
     // KBR: PMS 281 "KBR Blue", PMS 301, PMS 543, PMS 165, PMS Black (Brand Guidelines pp. 17-18).
-    // Daylight arc uses accent PMS 124 (distinct from PMS 165, which reads too close to Trinzic's orange);
+    // Daylight arc uses accent PMS 124 -- distinct from PMS 165, which reads too close to Trinzic's orange
     // night arc uses PMS Black rather than PMS 281 for stronger contrast against the day color.
     private static readonly ClockTheme KbrTheme = new(
         "KBR",

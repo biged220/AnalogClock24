@@ -1,8 +1,10 @@
+using System.Globalization;
+using System.Text;
 using System.Windows;
 
 namespace AnalogClock24;
 
-public partial class LocationDialog : Window
+public partial class LocationDialog
 {
     public LocationResult? Result { get; private set; }
 
@@ -34,14 +36,15 @@ public partial class LocationDialog : Window
         {
             result = await LocationProvider.TryGeocodeAsync(CityBox.Text, StateBox.Text, CountryBox.Text);
         }
-        else if (CoordinatesRadio.IsChecked == true)
+        else if (CoordinatesRadio.IsChecked == true
+                 && double.TryParse(LatBox.Text, CultureInfo.CurrentCulture, out var lat) &&
+                 double.TryParse(LonBox.Text, CultureInfo.CurrentCulture, out var lon)
+                 && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
         {
-            if (double.TryParse(LatBox.Text, out double lat) && double.TryParse(LonBox.Text, out double lon)
-                && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
-            {
-                string? timeZoneId = await LocationProvider.TryResolveTimeZoneAsync(lat, lon);
-                result = new LocationResult(lat, lon, $"{lat:F2}, {lon:F2}", timeZoneId);
-            }
+            var timeZoneId = await LocationProvider.TryResolveTimeZoneAsync(lat, lon);
+            result = new LocationResult(lat, lon,
+                new StringBuilder().Append(CultureInfo.CurrentCulture, $"{lat:F2}").Append(", ")
+                    .Append(CultureInfo.CurrentCulture, $"{lon:F2}").ToString(), timeZoneId);
         }
 
         if (result is null)
@@ -53,5 +56,6 @@ public partial class LocationDialog : Window
 
         Result = result;
         DialogResult = true;
+
     }
 }

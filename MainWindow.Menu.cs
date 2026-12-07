@@ -30,9 +30,9 @@ public partial class MainWindow
         if (!_hourHandOnly)
         {
             var majorItem = new MenuItem { Header = "Major marks" };
-            foreach (int count in new[] { 2, 3, 4, 6, 8, 12, 24 })
+            foreach (var count in new[] { 2, 3, 4, 6, 8, 12, 24 })
             {
-                int c = count;
+                var c = count;
                 majorItem.Items.Add(new MenuItem
                 {
                     Header = c.ToString(),
@@ -48,12 +48,12 @@ public partial class MainWindow
             menu.Items.Add(majorItem);
 
             var semiItem = new MenuItem { Header = "Semi marks" };
-            foreach (var (count, label) in new (int, string)[]
+            foreach (var (count, label) in new[]
                      {
                          (0, "None"), (2, "12 Hours"), (3, "8 Hours"), (4, "6 Hours"), (6, "4 Hours"), (8, "3 Hours"), (12, "2 Hours"), (24, "Hours")
                      })
             {
-                int c = count;
+                var c = count;
                 semiItem.Items.Add(new MenuItem
                 {
                     Header = label,
@@ -71,9 +71,9 @@ public partial class MainWindow
             menu.Items.Add(new Separator());
 
             var topItem = new MenuItem { Header = "Top of dial" };
-            foreach (var (hour, label) in new (int, string)[] { (0, "Midnight (0)"), (12, "Noon (12)") })
+            foreach (var (hour, label) in new[] { (0, "Midnight (0)"), (12, "Noon (12)") })
             {
-                int h = hour;
+                var h = hour;
                 topItem.Items.Add(new MenuItem
                 {
                     Header = label,

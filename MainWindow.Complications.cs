@@ -27,7 +27,7 @@ public partial class MainWindow
 
     private void UpdateDaylightArc()
     {
-        if (!_showDaylightArc || _latitude is not double lat || _longitude is not double lon)
+        if (!_showDaylightArc || _latitude is not { } lat || _longitude is not { } lon)
         {
             _dayArc.Visibility = Visibility.Collapsed;
             _nightArc.Visibility = Visibility.Collapsed;
@@ -37,9 +37,9 @@ public partial class MainWindow
         var now = CurrentDisplayTime();
         // Use the location's own UTC offset, not the PC's - otherwise sunrise/sunset would be
         // computed for the picked location's coordinates using the wrong civil-time frame.
-        double utcOffset = (_locationTimeZone ?? TimeZoneInfo.Local).GetUtcOffset(DateTime.UtcNow).TotalHours;
+        var utcOffset = (_locationTimeZone ?? TimeZoneInfo.Local).GetUtcOffset(DateTime.UtcNow).TotalHours;
 
-        if (!SunCalculator.TryGetSunriseSunset(lat, lon, now, utcOffset, out double sunrise, out double sunset))
+        if (!SunCalculator.TryGetSunriseSunset(lat, lon, now, utcOffset, out var sunrise, out var sunset))
         {
             _dayArc.Visibility = Visibility.Collapsed;
             _nightArc.Visibility = Visibility.Collapsed;
@@ -49,13 +49,13 @@ public partial class MainWindow
         _dayArc.Visibility = Visibility.Visible;
         _nightArc.Visibility = Visibility.Visible;
 
-        double dayStart = AngleForHour(sunrise);
-        double dayEnd = AngleForHour(sunset);
+        var dayStart = AngleForHour(sunrise);
+        var dayEnd = AngleForHour(sunset);
         if (dayEnd <= dayStart) dayEnd += 2 * Math.PI;
 
         // The night arc is simply the rest of the circle, from sunset back around to sunrise.
-        double nightStart = dayEnd;
-        double nightEnd = dayStart + 2 * Math.PI;
+        var nightStart = dayEnd;
+        var nightEnd = dayStart + 2 * Math.PI;
 
         SetRimArc(_dayArc, dayStart, dayEnd);
         SetRimArc(_nightArc, nightStart, nightEnd);
@@ -66,13 +66,13 @@ public partial class MainWindow
         const double radius = R + 4;
         var start = new Point(Cx + radius * Math.Sin(startAngle), Cy - radius * Math.Cos(startAngle));
         var end = new Point(Cx + radius * Math.Sin(endAngle), Cy - radius * Math.Cos(endAngle));
-        bool isLargeArc = (endAngle - startAngle) > Math.PI;
+        var isLargeArc = (endAngle - startAngle) > Math.PI;
 
         var figure = new PathFigure { StartPoint = start, IsClosed = false };
         figure.Segments.Add(
             new ArcSegment(end, new Size(radius, radius), 0, isLargeArc, SweepDirection.Clockwise, true));
 
-        path.Data = new PathGeometry(new[] { figure });
+        path.Data = new PathGeometry([figure]);
     }
 
     // Single-hand face keeps its original fixed offset; three-hand face centers the badge on
@@ -99,7 +99,7 @@ public partial class MainWindow
         {
             Foreground = new SolidColorBrush(_theme.Major),
             FontSize = 12,
-            FontFamily = new FontFamily("Segoe UI"),
+            FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.SemiBold
         };
         RootCanvas.Children.Add(_dateText);
@@ -118,7 +118,7 @@ public partial class MainWindow
     {
         if (!_showDate) return;
 
-        string text = now.Day.ToString();
+        var text = now.Day.ToString();
         if (_dateText.Text != text)
         {
             _dateText.Text = text;
@@ -138,7 +138,7 @@ public partial class MainWindow
         {
             Foreground = new SolidColorBrush(_theme.Major),
             FontSize = 11,
-            FontFamily = new FontFamily("Segoe UI"),
+            FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.Bold,
             Visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible
         };
@@ -149,7 +149,7 @@ public partial class MainWindow
     {
         if (_hourHandOnly) return;
 
-        string text = TimeZoneAbbreviation(_locationTimeZone ?? TimeZoneInfo.Local, now);
+        var text = TimeZoneAbbreviation(_locationTimeZone ?? TimeZoneInfo.Local, now);
         if (_timeZoneText.Text != text)
         {
             _timeZoneText.Text = text;
@@ -165,10 +165,10 @@ public partial class MainWindow
     // now is wall-clock time in tz's own frame (as returned by CurrentDisplayTime).
     private static string TimeZoneAbbreviation(TimeZoneInfo tz, DateTime now)
     {
-        string name = tz.IsDaylightSavingTime(now) ? tz.DaylightName : tz.StandardName;
+        var name = tz.IsDaylightSavingTime(now) ? tz.DaylightName : tz.StandardName;
 
-        string abbreviation = "";
-        foreach (string word in name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        var abbreviation = "";
+        foreach (var word in name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             abbreviation += char.ToUpperInvariant(word[0]) + ".";
         return abbreviation;
     }
