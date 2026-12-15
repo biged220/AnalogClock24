@@ -30,7 +30,7 @@ public partial class MainWindow
         if (!_hourHandOnly)
         {
             var majorItem = new MenuItem { Header = "Major marks" };
-            foreach (var count in new[] { 2, 3, 4, 6, 8, 12, 24 })
+            foreach (var count in new[] { 1, 3, 4, 6, 8, 12, 24 })
             {
                 var c = count;
                 majorItem.Items.Add(new MenuItem
@@ -46,27 +46,6 @@ public partial class MainWindow
             }
 
             menu.Items.Add(majorItem);
-
-            var semiItem = new MenuItem { Header = "Semi marks" };
-            foreach (var (count, label) in new[]
-                     {
-                         (0, "None"), (2, "12 Hours"), (3, "8 Hours"), (4, "6 Hours"), (6, "4 Hours"), (8, "3 Hours"), (12, "2 Hours"), (24, "Hours")
-                     })
-            {
-                var c = count;
-                semiItem.Items.Add(new MenuItem
-                {
-                    Header = label,
-                    IsCheckable = true,
-                    IsChecked = _semiCount == c
-                }.Also(item => item.Click += (_, _) =>
-                {
-                    _semiCount = c;
-                    Build();
-                }));
-            }
-
-            menu.Items.Add(semiItem);
 
             menu.Items.Add(new Separator());
 

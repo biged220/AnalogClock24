@@ -8,12 +8,14 @@ namespace AnalogClock24;
 public partial class MainWindow
 {
     // Three-hand face only (see DrawThreeHandDial): ring 2 radius, hour number labels and the
-    // date complication. Ring 3 (inner hour ticks): outer bound and tick length - longer than
-    // the 6px minute/second ticks, but short enough not to dominate. The hour hand's tip stops
-    // just short of these ticks (see Tick()). Both pushed outward from their original radii now
-    // that there's no minute-label ring between them and the outer minute/second tick ring.
-    private const double HourLabelR = 102;
-    private const double InnerHourTickOuterR = 88;
+    // date complication. Ring 3 (inner hour ticks): outer bound and tick length for the major
+    // (hour) ticks only - semi ticks in that ring render as small pips instead (see
+    // DrawInnerHourTicks). The gap between ring 1 (outer minute/second ticks) and ring 2 is kept
+    // wider than the gap between ring 2 and ring 3, so the hour numbers read as their own band
+    // rather than crowding either tick ring. The hour hand's tip stops just short of ring 3's
+    // ticks (see Tick()).
+    private const double HourLabelR = 104;
+    private const double InnerHourTickOuterR = 97;
     private const double InnerHourTickLength = 9;
     private const double InnerHourTickInnerR = InnerHourTickOuterR - InnerHourTickLength;
     private const string FontFamilyName = "Bahnschrift";
@@ -171,13 +173,14 @@ public partial class MainWindow
     private void DrawMinuteSecondTicks()
     {
         const double outerR = R - 3;
-        const double innerR = R - 9;
+        // ~37% shorter than the original 6px length; single-minute ticks also render thinner.
+        const double innerR = outerR - 3.75;
 
         for (var i = 0; i < 60; i++)
         {
             var isMajor = i % 5 == 0;
             var angle = i / 60.0 * 2 * Math.PI;
-            AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2.5 : 1);
+            AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2.5 : 0.5);
         }
     }
 
@@ -206,25 +209,13 @@ public partial class MainWindow
         }
     }
 
+    // Always a full ring of 24 grey pips, like the half-hour marks on
+    // ReferenceImages/HamiltonGCT_Face.jpg - independent of the Major marks setting.
     private void DrawInnerHourTicks()
     {
-        if (_semiCount <= 0) return;
-
-        const double outerR = InnerHourTickOuterR;
-        const double innerR = InnerHourTickInnerR;
-        const int totalSteps = 24; // Major/Semi marks counts are both divisors of 24.
-        var majorStepInterval = totalSteps / _majorCount;
-        var semiStepInterval = totalSteps / _semiCount;
-
-        for (var step = 0; step < totalSteps; step++)
-        {
-            // Anchor to the top-of-dial hour, same as the hour number labels above.
-            var anchoredStep = ((step - _topHour) % totalSteps + totalSteps) % totalSteps;
-            if (anchoredStep % semiStepInterval != 0) continue;
-
-            var isMajor = anchoredStep % majorStepInterval == 0;
-            AddTick(AngleForHour(step), outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2 : 1);
-        }
+        const double pipR = (InnerHourTickOuterR + InnerHourTickInnerR) / 2;
+        for (var hour = 0; hour < 24; hour++)
+            AddPip(AngleForHour(hour), pipR, _theme.Semi);
     }
 
     private void AddTick(double angle, double outerR, double innerR, Color color, double thickness)
@@ -240,6 +231,22 @@ public partial class MainWindow
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round
         });
+    }
+
+    private void AddPip(double angle, double radius, Color color)
+    {
+        const double diameter = 3;
+        var x = Cx + radius * Math.Sin(angle);
+        var y = Cy - radius * Math.Cos(angle);
+        var dot = new Ellipse
+        {
+            Width = diameter,
+            Height = diameter,
+            Fill = new SolidColorBrush(color)
+        };
+        Canvas.SetLeft(dot, x - diameter / 2);
+        Canvas.SetTop(dot, y - diameter / 2);
+        RootCanvas.Children.Add(dot);
     }
 
     private void AddLabel(string text, double angle, double labelR, double fontSize, Color? color = null)
