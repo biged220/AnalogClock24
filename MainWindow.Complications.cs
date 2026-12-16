@@ -75,24 +75,32 @@ public partial class MainWindow
         path.Data = new PathGeometry([figure]);
     }
 
-    // Single-hand face keeps its original fixed offset; three-hand face centers the badge on
-    // the hour-label ring (HourLabelR) so it sits in that ring alongside the hour numbers.
-    private double DateBoxTopY() => _hourHandOnly ? Cy + 58 : Cy + HourLabelR - 10;
+    // Positioned at 3 o'clock (same fixed offset in both modes): inside the hour tick marks
+    // (and, in three-hand mode, close to the hour hand's tip at InnerHourTickInnerR - 3 = 85),
+    // in the clear band around center that carries no ticks or numbers. The minute/second
+    // hands still sweep over it, same as the hour/time-zone complications, drawn on top as
+    // InitHands runs last in Build().
+    private const double DateBoxWidth = 34;
+    private const double DateBoxHeight = 20;
+    private const double DateBoxCenterR = 68;
+
+    private double DateBoxLeft() => Cx + DateBoxCenterR - DateBoxWidth / 2;
+    private double DateBoxTop() => Cy - DateBoxHeight / 2;
 
     private void InitDateComplication()
     {
         _dateBackdrop = new Rectangle
         {
-            Width = 34,
-            Height = 20,
+            Width = DateBoxWidth,
+            Height = DateBoxHeight,
             Fill = new SolidColorBrush(_theme.DateBackdropFill),
             Stroke = new SolidColorBrush(_theme.FaceStroke),
             StrokeThickness = 1,
             RadiusX = 3,
             RadiusY = 3
         };
-        Canvas.SetLeft(_dateBackdrop, Cx - 17);
-        Canvas.SetTop(_dateBackdrop, DateBoxTopY());
+        Canvas.SetLeft(_dateBackdrop, DateBoxLeft());
+        Canvas.SetTop(_dateBackdrop, DateBoxTop());
         RootCanvas.Children.Add(_dateBackdrop);
 
         _dateText = new TextBlock
@@ -125,8 +133,8 @@ public partial class MainWindow
             _dateText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         }
 
-        Canvas.SetLeft(_dateText, Cx - _dateText.DesiredSize.Width / 2);
-        Canvas.SetTop(_dateText, DateBoxTopY() + (20 - _dateText.DesiredSize.Height) / 2);
+        Canvas.SetLeft(_dateText, DateBoxLeft() + (DateBoxWidth - _dateText.DesiredSize.Width) / 2);
+        Canvas.SetTop(_dateText, DateBoxTop() + (DateBoxHeight - _dateText.DesiredSize.Height) / 2);
     }
 
     // Three-hand face only: a bold local time zone abbreviation above center, in the same spot
@@ -139,15 +147,22 @@ public partial class MainWindow
             Foreground = new SolidColorBrush(_theme.Major),
             FontSize = 11,
             FontFamily = new FontFamily(FontFamilyName),
-            FontWeight = FontWeights.Bold,
-            Visibility = _hourHandOnly ? Visibility.Collapsed : Visibility.Visible
+            FontWeight = FontWeights.Bold
         };
         RootCanvas.Children.Add(_timeZoneText);
+
+        UpdateTimeZoneComplicationVisibility();
+    }
+
+    // Three-hand face only (like InitTimeZoneComplication above) and toggled via Show time zone.
+    private void UpdateTimeZoneComplicationVisibility()
+    {
+        _timeZoneText.Visibility = _hourHandOnly || !_showTimeZone ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateTimeZoneComplication(DateTime now)
     {
-        if (_hourHandOnly) return;
+        if (_hourHandOnly || !_showTimeZone) return;
 
         var text = TimeZoneAbbreviation(_locationTimeZone ?? TimeZoneInfo.Local, now);
         if (_timeZoneText.Text != text)

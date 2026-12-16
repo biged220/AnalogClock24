@@ -25,6 +25,7 @@ public partial class MainWindow
     private int _preSingleHandTopHour;
 
     private bool _showDate;
+    private bool _showTimeZone = true;
     private bool _showDaylightArc = true;
 
     private double? _latitude = 30.05280;

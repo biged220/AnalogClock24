@@ -25,30 +25,9 @@ public partial class MainWindow
         }
 
         menu.Items.Add(themeItem);
-        menu.Items.Add(new Separator());
 
         if (!_hourHandOnly)
         {
-            var majorItem = new MenuItem { Header = "Major marks" };
-            foreach (var count in new[] { 1, 3, 4, 6, 8, 12, 24 })
-            {
-                var c = count;
-                majorItem.Items.Add(new MenuItem
-                {
-                    Header = c.ToString(),
-                    IsCheckable = true,
-                    IsChecked = _majorCount == c
-                }.Also(item => item.Click += (_, _) =>
-                {
-                    _majorCount = c;
-                    Build();
-                }));
-            }
-
-            menu.Items.Add(majorItem);
-
-            menu.Items.Add(new Separator());
-
             var topItem = new MenuItem { Header = "Top of dial" };
             foreach (var (hour, label) in new[] { (0, "Midnight (0)"), (12, "Noon (12)") })
             {
@@ -75,6 +54,32 @@ public partial class MainWindow
             IsChecked = _hourHandOnly
         }.Also(item => item.Click += (_, _) => ToggleHourHandOnly()));
 
+        menu.Items.Add(new Separator());
+
+        if (!_hourHandOnly)
+        {
+            var majorItem = new MenuItem { Header = "Major marks" };
+            foreach (var count in new[] { 1, 3, 4, 6, 8, 12, 24 })
+            {
+                var c = count;
+                majorItem.Items.Add(new MenuItem
+                {
+                    Header = c.ToString(),
+                    IsCheckable = true,
+                    IsChecked = _majorCount == c
+                }.Also(item => item.Click += (_, _) =>
+                {
+                    _majorCount = c;
+                    Build();
+                }));
+            }
+
+            menu.Items.Add(majorItem);
+
+            menu.Items.Add(new Separator());
+        }
+
+        // Complications group: every complication toggle.
         menu.Items.Add(new MenuItem
         {
             Header = "Show date",
@@ -87,7 +92,20 @@ public partial class MainWindow
             UpdateDateComplication(DateTime.Now);
         }));
 
-        menu.Items.Add(new Separator());
+        if (!_hourHandOnly)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = "Show time zone",
+                IsCheckable = true,
+                IsChecked = _showTimeZone
+            }.Also(item => item.Click += (_, _) =>
+            {
+                _showTimeZone = !_showTimeZone;
+                UpdateTimeZoneComplicationVisibility();
+                UpdateTimeZoneComplication(DateTime.Now);
+            }));
+        }
 
         var daylightItem = new MenuItem { Header = "Daylight hours" };
         daylightItem.Items.Add(new MenuItem
