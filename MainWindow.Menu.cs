@@ -101,6 +101,20 @@ public partial class MainWindow
             UpdateTimeZoneComplication(DateTime.Now);
         }));
 
+        if (_hourHandOnly)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = "Show seconds",
+                IsCheckable = true,
+                IsChecked = _showSeconds
+            }.Also(item => item.Click += (_, _) =>
+            {
+                _showSeconds = !_showSeconds;
+                UpdateSecondsComplicationVisibility();
+            }));
+        }
+
         var daylightItem = new MenuItem { Header = "Daylight hours" };
         daylightItem.Items.Add(new MenuItem
         {

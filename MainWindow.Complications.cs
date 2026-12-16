@@ -208,4 +208,98 @@ public partial class MainWindow
         var sign = offset < TimeSpan.Zero ? "-" : "+";
         return $"{name} (UTC{sign}{Math.Abs(offset.Hours):00}:{Math.Abs(offset.Minutes):00})";
     }
+
+    // Running-seconds sub-dial, single-hand face only - that face has no analog second hand to
+    // show it otherwise. Mirrors the date box's position on the other side of center (9
+    // o'clock) and gives it a recessed look by reusing the date box's backdrop/stroke colors.
+    // 12 ticks mark every 5 seconds; the quarter ticks (0, 15, 30, 45) are Major/white, the rest
+    // Semi/Cloud 2. The thin accent-colored hand sweeps once a minute, same cadence as the
+    // three-hand face's second hand.
+    private const double SecondsSubDialCenterR = DateBoxCenterR;
+    private const double SecondsSubDialRadius = 22;
+    private const double SecondsSubDialTickInnerR = SecondsSubDialRadius - 5;
+    private const double SecondsSubDialHandTipR = SecondsSubDialRadius - 4;
+    private const double SecondsSubDialHandTailR = -4;
+
+    private static double SecondsSubDialCx() => Cx - SecondsSubDialCenterR;
+    private static double SecondsSubDialCy() => Cy;
+
+    private void InitSecondsComplication()
+    {
+        _secondsSubDialBackdrop = new Ellipse
+        {
+            Width = SecondsSubDialRadius * 2,
+            Height = SecondsSubDialRadius * 2,
+            Fill = new SolidColorBrush(_theme.DateBackdropFill),
+            Stroke = new SolidColorBrush(_theme.FaceStroke),
+            StrokeThickness = 1
+        };
+        Canvas.SetLeft(_secondsSubDialBackdrop, SecondsSubDialCx() - SecondsSubDialRadius);
+        Canvas.SetTop(_secondsSubDialBackdrop, SecondsSubDialCy() - SecondsSubDialRadius);
+        RootCanvas.Children.Add(_secondsSubDialBackdrop);
+
+        _secondsSubDialTicks = new Line[12];
+        for (var i = 0; i < 12; i++)
+        {
+            var isQuarter = i % 3 == 0;
+            _secondsSubDialTicks[i] = new Line
+            {
+                Stroke = new SolidColorBrush(isQuarter ? _theme.Major : _theme.Semi),
+                StrokeThickness = isQuarter ? 1.5 : 1,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            };
+            RootCanvas.Children.Add(_secondsSubDialTicks[i]);
+        }
+
+        PositionSecondsSubDialTicks();
+
+        _secondsSubDialHand = CreateHand(_theme.Accent, 1.25);
+        RootCanvas.Children.Add(_secondsSubDialHand);
+
+        UpdateSecondsComplicationVisibility();
+    }
+
+    // Ticks never move once placed - only the hand and visibility change per Tick/toggle.
+    private void PositionSecondsSubDialTicks()
+    {
+        var cx = SecondsSubDialCx();
+        var cy = SecondsSubDialCy();
+        for (var i = 0; i < 12; i++)
+        {
+            var angle = i / 12.0 * 2 * Math.PI;
+            var sin = Math.Sin(angle);
+            var cos = Math.Cos(angle);
+            var tick = _secondsSubDialTicks[i];
+            tick.X1 = cx + SecondsSubDialRadius * sin;
+            tick.Y1 = cy - SecondsSubDialRadius * cos;
+            tick.X2 = cx + SecondsSubDialTickInnerR * sin;
+            tick.Y2 = cy - SecondsSubDialTickInnerR * cos;
+        }
+    }
+
+    private void UpdateSecondsComplicationVisibility()
+    {
+        var visibility = _hourHandOnly && _showSeconds ? Visibility.Visible : Visibility.Collapsed;
+        _secondsSubDialBackdrop.Visibility = visibility;
+        _secondsSubDialHand.Visibility = visibility;
+        foreach (var tick in _secondsSubDialTicks) tick.Visibility = visibility;
+    }
+
+    private void UpdateSecondsComplication(DateTime now)
+    {
+        if (!_hourHandOnly || !_showSeconds) return;
+
+        var s = now.Second + now.Millisecond / 1000.0;
+        var angle = s / 60.0 * 2 * Math.PI;
+        var sin = Math.Sin(angle);
+        var cos = Math.Cos(angle);
+        var cx = SecondsSubDialCx();
+        var cy = SecondsSubDialCy();
+
+        _secondsSubDialHand.X1 = cx + SecondsSubDialHandTailR * sin;
+        _secondsSubDialHand.Y1 = cy - SecondsSubDialHandTailR * cos;
+        _secondsSubDialHand.X2 = cx + SecondsSubDialHandTipR * sin;
+        _secondsSubDialHand.Y2 = cy - SecondsSubDialHandTipR * cos;
+    }
 }

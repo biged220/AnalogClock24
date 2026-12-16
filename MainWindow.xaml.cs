@@ -26,6 +26,7 @@ public partial class MainWindow
 
     private bool _showDate;
     private bool _showTimeZone = true;
+    private bool _showSeconds = true;
     private bool _showDaylightArc = true;
 
     private double? _latitude = 30.05280;
@@ -51,6 +52,9 @@ public partial class MainWindow
     private Rectangle _dateBackdrop = null!;
     private TextBlock _dateText = null!;
     private TextBlock _timeZoneText = null!;
+    private Ellipse _secondsSubDialBackdrop = null!;
+    private Line[] _secondsSubDialTicks = null!;
+    private Line _secondsSubDialHand = null!;
     private readonly DispatcherTimer _timer;
 
     public MainWindow()
@@ -70,6 +74,7 @@ public partial class MainWindow
         InitDaylightArc();
         InitDateComplication();
         InitTimeZoneComplication();
+        InitSecondsComplication();
         InitHands();
         Tick();
     }
@@ -101,6 +106,7 @@ public partial class MainWindow
 
         UpdateDateComplication(now);
         UpdateTimeZoneComplication(now);
+        UpdateSecondsComplication(now);
         UpdateDaylightArc();
     }
 
