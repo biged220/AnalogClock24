@@ -26,26 +26,23 @@ public partial class MainWindow
 
         menu.Items.Add(themeItem);
 
-        if (!_hourHandOnly)
+        var topItem = new MenuItem { Header = "Top of dial" };
+        foreach (var (hour, label) in new[] { (0, "Midnight (0)"), (12, "Noon (12)") })
         {
-            var topItem = new MenuItem { Header = "Top of dial" };
-            foreach (var (hour, label) in new[] { (0, "Midnight (0)"), (12, "Noon (12)") })
+            var h = hour;
+            topItem.Items.Add(new MenuItem
             {
-                var h = hour;
-                topItem.Items.Add(new MenuItem
-                {
-                    Header = label,
-                    IsCheckable = true,
-                    IsChecked = _topHour == h
-                }.Also(item => item.Click += (_, _) =>
-                {
-                    _topHour = h;
-                    Build();
-                }));
-            }
-
-            menu.Items.Add(topItem);
+                Header = label,
+                IsCheckable = true,
+                IsChecked = _topHour == h
+            }.Also(item => item.Click += (_, _) =>
+            {
+                _topHour = h;
+                Build();
+            }));
         }
+
+        menu.Items.Add(topItem);
 
         menu.Items.Add(new MenuItem
         {
@@ -92,20 +89,17 @@ public partial class MainWindow
             UpdateDateComplication(DateTime.Now);
         }));
 
-        if (!_hourHandOnly)
+        menu.Items.Add(new MenuItem
         {
-            menu.Items.Add(new MenuItem
-            {
-                Header = "Show time zone",
-                IsCheckable = true,
-                IsChecked = _showTimeZone
-            }.Also(item => item.Click += (_, _) =>
-            {
-                _showTimeZone = !_showTimeZone;
-                UpdateTimeZoneComplicationVisibility();
-                UpdateTimeZoneComplication(DateTime.Now);
-            }));
-        }
+            Header = "Show time zone",
+            IsCheckable = true,
+            IsChecked = _showTimeZone
+        }.Also(item => item.Click += (_, _) =>
+        {
+            _showTimeZone = !_showTimeZone;
+            UpdateTimeZoneComplicationVisibility();
+            UpdateTimeZoneComplication(DateTime.Now);
+        }));
 
         var daylightItem = new MenuItem { Header = "Daylight hours" };
         daylightItem.Items.Add(new MenuItem

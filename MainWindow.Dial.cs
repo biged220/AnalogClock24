@@ -92,20 +92,8 @@ public partial class MainWindow
             var isSemi = semiStepInterval > 0 && anchoredStep % semiStepInterval == 0 && !isMajor;
 
             var angle = AngleForHour(step * 24.0 / totalSteps);
-            double innerR;
-
-            if (isMajor)
-            {
-                innerR = R - 20;
-            }
-            else if (isSemi)
-            {
-                innerR = R - 12;
-            }
-            else
-            {
-                innerR = R - 7;
-            }
+            // Major and semi ticks are the same length - only thickness and color set majors apart.
+            var innerR = isMajor || isSemi ? R - 12 : R - 7;
 
             var color = _theme.FaceStroke;
             if (isMajor)
@@ -129,32 +117,15 @@ public partial class MainWindow
     private void DrawSingleHandLabels()
     {
         var majorHourInterval = 24 / _majorCount;
-        double fontSize;
-        if (_majorCount <= 4)
-        {
-            fontSize = 14;
-        }
-        else if (_majorCount <= 6)
-        {
-            fontSize = 13;
-        }
-        else if (_majorCount <= 8)
-        {
-            fontSize = 12;
-        }
-        else if (_majorCount <= 12)
-        {
-            fontSize = 11;
-        }
-        else
-        {
-            fontSize = 9;
-        }
+        var fontSize = HourLabelFontSize(_majorCount);
 
+        // Pushed out from the old R - 33 now that major ticks only reach R - 12 (same as semi
+        // ticks) instead of R - 20, leaving room to move the labels into the vacated space
+        // while still clearing the tick ring.
         for (var i = 0; i < _majorCount; i++)
         {
             var hour = (_topHour + i * majorHourInterval) % 24;
-            AddLabel(hour.ToString(), AngleForHour(hour), labelR: R - 33, fontSize);
+            AddLabel(hour.ToString(), AngleForHour(hour), labelR: R - 20, fontSize);
         }
     }
 
@@ -187,26 +158,22 @@ public partial class MainWindow
     private void DrawHourLabels()
     {
         var majorHourInterval = 24 / _majorCount;
-        // Floor of 10 so labels stay legible even at the densest Major marks setting (24).
-        double fontSize;
-        if (_majorCount <= 4)
-        {
-            fontSize = 12;
-        }
-        else if (_majorCount <= 6)
-        {
-            fontSize = 11;
-        }
-        else
-        {
-            fontSize = 10;
-        }
+        var fontSize = HourLabelFontSize(_majorCount);
 
         for (var i = 0; i < _majorCount; i++)
         {
             var hour = (_topHour + i * majorHourInterval) % 24;
             AddLabel(hour.ToString(), AngleForHour(hour), HourLabelR, fontSize);
         }
+    }
+
+    // Shared by the three-hand and single-hand faces so hour labels read at the same size in
+    // both modes. Floor of 10 so labels stay legible even at the densest Major marks setting (24).
+    private static double HourLabelFontSize(int majorCount)
+    {
+        if (majorCount <= 4) return 12;
+        if (majorCount <= 6) return 11;
+        return 10;
     }
 
     // Always a full ring of 24 grey pips, like the half-hour marks on

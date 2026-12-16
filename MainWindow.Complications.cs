@@ -137,14 +137,21 @@ public partial class MainWindow
         Canvas.SetTop(_dateText, DateBoxTop() + (DateBoxHeight - _dateText.DesiredSize.Height) / 2);
     }
 
-    // Three-hand face only: a bold local time zone abbreviation above center, in the same spot
-    // as "G.C.T." on ReferenceImages/HamiltonGCT_Face.jpg. Unlike that dial's static engraving,
-    // this is computed live so it tracks DST changes (e.g. "C.S.T." -> "C.D.T.").
+    // A bold local time zone abbreviation, in the same spot as "G.C.T." on
+    // ReferenceImages/HamiltonGCT_Face.jpg. Unlike that dial's static engraving, this is
+    // computed live so it tracks DST changes (e.g. "CST" -> "CDT"). Anchored to the midnight
+    // mark (AngleForHour(0)) rather than a fixed position, so it tracks Top of dial and stays
+    // on the night side of the dial, clear of the daylight arc. Same radius in both three-hand
+    // and single-hand modes. Colored with Cloud 2 from ReferenceImages/TrinzicColors.png
+    // (theme.Semi, which is exactly Cloud 2 for the Trinzic theme) rather than Major/white, so
+    // it doesn't compete with the hour numbers.
+    private const double TimeZoneLabelR = 45;
+
     private void InitTimeZoneComplication()
     {
         _timeZoneText = new TextBlock
         {
-            Foreground = new SolidColorBrush(_theme.Major),
+            Foreground = new SolidColorBrush(_theme.Semi),
             FontSize = 11,
             FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.Bold
@@ -154,29 +161,34 @@ public partial class MainWindow
         UpdateTimeZoneComplicationVisibility();
     }
 
-    // Three-hand face only (like InitTimeZoneComplication above) and toggled via Show time zone.
     private void UpdateTimeZoneComplicationVisibility()
     {
-        _timeZoneText.Visibility = _hourHandOnly || !_showTimeZone ? Visibility.Collapsed : Visibility.Visible;
+        _timeZoneText.Visibility = _showTimeZone ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateTimeZoneComplication(DateTime now)
     {
-        if (_hourHandOnly || !_showTimeZone) return;
+        if (!_showTimeZone) return;
 
-        var text = TimeZoneAbbreviation(_locationTimeZone ?? TimeZoneInfo.Local, now);
+        var tz = _locationTimeZone ?? TimeZoneInfo.Local;
+        var text = TimeZoneAbbreviation(tz, now);
         if (_timeZoneText.Text != text)
         {
             _timeZoneText.Text = text;
             _timeZoneText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         }
 
-        Canvas.SetLeft(_timeZoneText, Cx - _timeZoneText.DesiredSize.Width / 2);
-        Canvas.SetTop(_timeZoneText, Cy - 45 - _timeZoneText.DesiredSize.Height / 2);
+        _timeZoneText.ToolTip = TimeZoneTooltip(tz, now);
+
+        var angle = AngleForHour(0);
+        var x = Cx + TimeZoneLabelR * Math.Sin(angle);
+        var y = Cy - TimeZoneLabelR * Math.Cos(angle);
+        Canvas.SetLeft(_timeZoneText, x - _timeZoneText.DesiredSize.Width / 2);
+        Canvas.SetTop(_timeZoneText, y - _timeZoneText.DesiredSize.Height / 2);
     }
 
-    // Builds a dotted abbreviation from the initials of the active zone's name
-    // (e.g. "Central Standard Time" -> "C.S.T."), matching the G.C.T. reference's style.
+    // Builds an abbreviation from the initials of the active zone's name
+    // (e.g. "Central Standard Time" -> "CST").
     // now is wall-clock time in tz's own frame (as returned by CurrentDisplayTime).
     private static string TimeZoneAbbreviation(TimeZoneInfo tz, DateTime now)
     {
@@ -184,7 +196,16 @@ public partial class MainWindow
 
         var abbreviation = "";
         foreach (var word in name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            abbreviation += char.ToUpperInvariant(word[0]) + ".";
+            abbreviation += char.ToUpperInvariant(word[0]);
         return abbreviation;
+    }
+
+    // Full zone name plus UTC offset, e.g. "Central Standard Time (UTC-06:00)".
+    private static string TimeZoneTooltip(TimeZoneInfo tz, DateTime now)
+    {
+        var name = tz.IsDaylightSavingTime(now) ? tz.DaylightName : tz.StandardName;
+        var offset = tz.GetUtcOffset(DateTime.UtcNow);
+        var sign = offset < TimeSpan.Zero ? "-" : "+";
+        return $"{name} (UTC{sign}{Math.Abs(offset.Hours):00}:{Math.Abs(offset.Minutes):00})";
     }
 }
