@@ -145,7 +145,7 @@ public partial class MainWindow
     // and single-hand modes. Colored with Cloud 2 from ReferenceImages/TrinzicColors.png
     // (theme.Semi, which is exactly Cloud 2 for the Trinzic theme) rather than Major/white, so
     // it doesn't compete with the hour numbers.
-    private const double TimeZoneLabelR = 45;
+    private const double TimeZoneLabelR = 55;
 
     private void InitTimeZoneComplication()
     {
