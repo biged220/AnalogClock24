@@ -89,14 +89,18 @@ public partial class MainWindow
         {
             var anchoredStep = AnchorSingleHandStep(step, topHourStep, totalSteps);
             var isMajor = anchoredStep % majorStepInterval == 0;
-            var isSemi = semiStepInterval > 0 && anchoredStep % semiStepInterval == 0 && !isMajor;
+            // Half-hour tick: halfway between two major (hour) ticks - white like the majors,
+            // not Cloud 2 like the rest of the semi ticks.
+            var isHalfHour = !isMajor && majorStepInterval % 2 == 0 &&
+                              anchoredStep % (majorStepInterval / 2) == 0;
+            var isSemi = semiStepInterval > 0 && anchoredStep % semiStepInterval == 0 && !isMajor && !isHalfHour;
 
             var angle = AngleForHour(step * 24.0 / totalSteps);
-            // Major and semi ticks are the same length - only thickness and color set majors apart.
-            var innerR = isMajor || isSemi ? R - 12 : R - 7;
+            // Major, half-hour, and semi ticks are the same length - only thickness and color set majors apart.
+            var innerR = isMajor || isHalfHour || isSemi ? R - 12 : R - 7;
 
             var color = _theme.FaceStroke;
-            if (isMajor)
+            if (isMajor || isHalfHour)
             {
                 color = _theme.Major;
             }
@@ -105,7 +109,21 @@ public partial class MainWindow
                 color = _theme.Semi;
             }
 
-            AddTick(angle, R - 3, innerR, color, isMajor ? 2.5 : 1);
+            double thickness;
+            if (isMajor)
+            {
+                thickness = 2.5;
+            }
+            else if (isHalfHour)
+            {
+                thickness = 1.75;
+            }
+            else
+            {
+                thickness = 1;
+            }
+
+            AddTick(angle, R - 3, innerR, color, thickness);
         }
     }
 

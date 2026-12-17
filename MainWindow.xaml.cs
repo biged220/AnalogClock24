@@ -53,7 +53,8 @@ public partial class MainWindow
     private TextBlock _dateText = null!;
     private TextBlock _timeZoneText = null!;
     private Ellipse _secondsSubDialBackdrop = null!;
-    private Line[] _secondsSubDialTicks = null!;
+    private List<Line> _secondsSubDialTicks = null!;
+    private List<TextBlock> _secondsSubDialTickLabels = null!;
     private Line _secondsSubDialHand = null!;
     private readonly DispatcherTimer _timer;
 

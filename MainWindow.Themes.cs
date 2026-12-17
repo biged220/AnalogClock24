@@ -9,6 +9,7 @@ internal sealed record ClockTheme(
     Color FaceStroke,
     Color Major,
     Color Semi,
+    Color SubLabel,
     Color DateBackdropFill,
     Color DayColor,
     Color NightColor);
@@ -23,6 +24,7 @@ public partial class MainWindow
         FaceStroke: Color.FromRgb(93, 102, 113),
         Major: Color.FromRgb(255, 255, 255),
         Semi: Color.FromRgb(197, 204, 213),
+        SubLabel: Color.FromRgb(239, 243, 249), // Cloud 1
         DateBackdropFill: Color.FromRgb(20, 22, 25),
         DayColor: Color.FromRgb(255, 82, 0),
         NightColor: Color.FromRgb(41, 44, 48));
@@ -37,6 +39,9 @@ public partial class MainWindow
         FaceStroke: Color.FromRgb(0, 73, 135),
         Major: Color.FromRgb(255, 255, 255),
         Semi: Color.FromRgb(162, 199, 226),
+        // No published "Cloud" family for KBR - a near-white tint blended toward Semi's blue,
+        // playing the same role Cloud 1 plays for Trinzic.
+        SubLabel: Color.FromRgb(234, 242, 248),
         DateBackdropFill: Color.FromRgb(35, 31, 32),
         DayColor: Color.FromRgb(227, 181, 5),
         NightColor: Color.FromRgb(35, 31, 32));

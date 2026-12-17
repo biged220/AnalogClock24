@@ -213,13 +213,18 @@ public partial class MainWindow
     // show it otherwise. Mirrors the date box's position on the other side of center (9
     // o'clock) and gives it a recessed look by reusing the date box's backdrop/stroke colors.
     // 12 ticks mark every 5 seconds; the quarter ticks (0, 15, 30, 45) are Major/white, the rest
-    // Semi/Cloud 2. The thin accent-colored hand sweeps once a minute, same cadence as the
-    // three-hand face's second hand.
+    // Semi/Cloud 2 - except 0 and 30 (top and bottom), which are replaced by "60"/"30" text
+    // labels in SubLabel/Cloud 1. The thin accent-colored hand sweeps once a minute, same
+    // cadence as the three-hand face's second hand.
     private const double SecondsSubDialCenterR = DateBoxCenterR;
     private const double SecondsSubDialRadius = 22;
     private const double SecondsSubDialTickInnerR = SecondsSubDialRadius - 5;
+    private const double SecondsSubDialLabelR = 14;
     private const double SecondsSubDialHandTipR = SecondsSubDialRadius - 4;
     private const double SecondsSubDialHandTailR = -4;
+
+    // Tick index (of 12, every 5 seconds) -> label text, for the two ticks the labels replace.
+    private static readonly (int TickIndex, string Text)[] SecondsSubDialLabels = [(0, "60"), (6, "30")];
 
     private static double SecondsSubDialCx() => Cx - SecondsSubDialCenterR;
     private static double SecondsSubDialCy() => Cy;
@@ -238,21 +243,41 @@ public partial class MainWindow
         Canvas.SetTop(_secondsSubDialBackdrop, SecondsSubDialCy() - SecondsSubDialRadius);
         RootCanvas.Children.Add(_secondsSubDialBackdrop);
 
-        _secondsSubDialTicks = new Line[12];
+        var labeledTicks = SecondsSubDialLabels.Select(l => l.TickIndex).ToHashSet();
+
+        _secondsSubDialTicks = [];
         for (var i = 0; i < 12; i++)
         {
+            if (labeledTicks.Contains(i)) continue;
+
             var isQuarter = i % 3 == 0;
-            _secondsSubDialTicks[i] = new Line
+            var tick = new Line
             {
                 Stroke = new SolidColorBrush(isQuarter ? _theme.Major : _theme.Semi),
                 StrokeThickness = isQuarter ? 1.5 : 1,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round
             };
-            RootCanvas.Children.Add(_secondsSubDialTicks[i]);
+            PositionSecondsSubDialTick(tick, i);
+            _secondsSubDialTicks.Add(tick);
+            RootCanvas.Children.Add(tick);
         }
 
-        PositionSecondsSubDialTicks();
+        _secondsSubDialTickLabels = [];
+        foreach (var (tickIndex, text) in SecondsSubDialLabels)
+        {
+            var label = new TextBlock
+            {
+                Text = text,
+                Foreground = new SolidColorBrush(_theme.SubLabel),
+                FontSize = 7,
+                FontFamily = new FontFamily(FontFamilyName),
+                FontWeight = FontWeights.SemiBold
+            };
+            PositionSecondsSubDialLabel(label, tickIndex);
+            _secondsSubDialTickLabels.Add(label);
+            RootCanvas.Children.Add(label);
+        }
 
         _secondsSubDialHand = CreateHand(_theme.Accent, 1.25);
         RootCanvas.Children.Add(_secondsSubDialHand);
@@ -260,22 +285,29 @@ public partial class MainWindow
         UpdateSecondsComplicationVisibility();
     }
 
-    // Ticks never move once placed - only the hand and visibility change per Tick/toggle.
-    private void PositionSecondsSubDialTicks()
+    // Ticks and labels never move once placed - only the hand and visibility change per Tick/toggle.
+    private static void PositionSecondsSubDialTick(Line tick, int tickIndex)
     {
         var cx = SecondsSubDialCx();
         var cy = SecondsSubDialCy();
-        for (var i = 0; i < 12; i++)
-        {
-            var angle = i / 12.0 * 2 * Math.PI;
-            var sin = Math.Sin(angle);
-            var cos = Math.Cos(angle);
-            var tick = _secondsSubDialTicks[i];
-            tick.X1 = cx + SecondsSubDialRadius * sin;
-            tick.Y1 = cy - SecondsSubDialRadius * cos;
-            tick.X2 = cx + SecondsSubDialTickInnerR * sin;
-            tick.Y2 = cy - SecondsSubDialTickInnerR * cos;
-        }
+        var angle = tickIndex / 12.0 * 2 * Math.PI;
+        var sin = Math.Sin(angle);
+        var cos = Math.Cos(angle);
+        tick.X1 = cx + SecondsSubDialRadius * sin;
+        tick.Y1 = cy - SecondsSubDialRadius * cos;
+        tick.X2 = cx + SecondsSubDialTickInnerR * sin;
+        tick.Y2 = cy - SecondsSubDialTickInnerR * cos;
+    }
+
+    private static void PositionSecondsSubDialLabel(TextBlock label, int tickIndex)
+    {
+        var angle = tickIndex / 12.0 * 2 * Math.PI;
+        var lx = SecondsSubDialCx() + SecondsSubDialLabelR * Math.Sin(angle);
+        var ly = SecondsSubDialCy() - SecondsSubDialLabelR * Math.Cos(angle);
+
+        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(label, lx - label.DesiredSize.Width / 2);
+        Canvas.SetTop(label, ly - label.DesiredSize.Height / 2);
     }
 
     private void UpdateSecondsComplicationVisibility()
@@ -284,6 +316,7 @@ public partial class MainWindow
         _secondsSubDialBackdrop.Visibility = visibility;
         _secondsSubDialHand.Visibility = visibility;
         foreach (var tick in _secondsSubDialTicks) tick.Visibility = visibility;
+        foreach (var label in _secondsSubDialTickLabels) label.Visibility = visibility;
     }
 
     private void UpdateSecondsComplication(DateTime now)
