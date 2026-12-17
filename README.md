@@ -48,3 +48,7 @@ AnalogClock24/
 ## ReferenceImages
 
 Reference photos of other 24-hour watches/clocks (`Slow24.jpg`, `bottaUno24.jpg`) and a brand color reference (`TrinzicColors.png`) used as design inspiration when building the dial and themes. Kept in the repo so an agent (or future me) has visual context for "what this should look like" without needing it re-explained.
+
+## Future enhancements
+
+- Drop shadows on the hands, for a more three-dimensional look.

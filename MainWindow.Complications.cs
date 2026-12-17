@@ -31,6 +31,7 @@ public partial class MainWindow
         {
             _dayArc.Visibility = Visibility.Collapsed;
             _nightArc.Visibility = Visibility.Collapsed;
+            HideSolarNoonPip();
             return;
         }
 
@@ -43,6 +44,7 @@ public partial class MainWindow
         {
             _dayArc.Visibility = Visibility.Collapsed;
             _nightArc.Visibility = Visibility.Collapsed;
+            HideSolarNoonPip();
             return;
         }
 
@@ -59,6 +61,8 @@ public partial class MainWindow
 
         SetRimArc(_dayArc, dayStart, dayEnd);
         SetRimArc(_nightArc, nightStart, nightEnd);
+
+        UpdateSolarNoonPip(lat, lon, now, utcOffset);
     }
 
     private static void SetRimArc(Path path, double startAngle, double endAngle)
@@ -73,6 +77,119 @@ public partial class MainWindow
             new ArcSegment(end, new Size(radius, radius), 0, isLargeArc, SweepDirection.Clockwise, true));
 
         path.Data = new PathGeometry([figure]);
+    }
+
+    // Inward-pointing triangle pip marking true solar noon along the inner edge of the
+    // daylight arc, plus an oversized invisible hit box (centered on the pip) carrying the
+    // tooltip - the pip itself is too small to hover reliably. Sized to sit in the gap between
+    // the arc's inner edge (R + 1) and the minute/second tick ring's outer edge (R - 3), so it
+    // never overlaps either. White-filled with a Midnight Gray hairline border on days the sun
+    // reaches 45 degrees of elevation, hollow with a Cloud 2 outline otherwise.
+    private const double SolarNoonPipBaseR = R + 1;
+    private const double SolarNoonPipTipR = R - 2;
+    private const double SolarNoonPipHalfWidth = 2.25;
+    private const double SolarNoonHitBoxSize = 14;
+    private const double SolarNoonStrongElevationDegrees = 45.0;
+
+    private void InitSolarNoonPip()
+    {
+        _solarNoonPip = new Polygon();
+        RootCanvas.Children.Add(_solarNoonPip);
+
+        _solarNoonHitBox = new Rectangle
+        {
+            Width = SolarNoonHitBoxSize,
+            Height = SolarNoonHitBoxSize,
+            Fill = Brushes.Transparent
+        };
+        RootCanvas.Children.Add(_solarNoonHitBox);
+
+        HideSolarNoonPip();
+    }
+
+    private void HideSolarNoonPip()
+    {
+        _solarNoonPip.Visibility = Visibility.Collapsed;
+        _solarNoonHitBox.Visibility = Visibility.Collapsed;
+    }
+
+    private void UpdateSolarNoonPip(double latitude, double longitude, DateTime now, double utcOffsetHours)
+    {
+        SunCalculator.GetSolarNoon(latitude, longitude, now, utcOffsetHours, out var noonHour, out var maxElevation);
+
+        _solarNoonPip.Visibility = Visibility.Visible;
+        _solarNoonHitBox.Visibility = Visibility.Visible;
+
+        var angle = AngleForHour(noonHour);
+        PositionSolarNoonPip(angle);
+        PositionSolarNoonHitBox(angle);
+
+        var isStrong = maxElevation >= SolarNoonStrongElevationDegrees;
+        _solarNoonPip.Fill = new SolidColorBrush(isStrong ? _theme.Major : Colors.Transparent);
+        _solarNoonPip.Stroke = new SolidColorBrush(isStrong ? _theme.NightColor : _theme.Semi);
+        _solarNoonPip.StrokeThickness = isStrong ? 0.75 : 1;
+
+        _solarNoonHitBox.ToolTip = BuildSolarNoonTooltip(latitude, longitude, now, utcOffsetHours, noonHour, maxElevation);
+    }
+
+    private void PositionSolarNoonPip(double angle)
+    {
+        var dx = Math.Sin(angle);
+        var dy = -Math.Cos(angle);
+        var px = Math.Cos(angle);
+        var py = Math.Sin(angle);
+
+        var tip = new Point(Cx + SolarNoonPipTipR * dx, Cy + SolarNoonPipTipR * dy);
+        var baseX = Cx + SolarNoonPipBaseR * dx;
+        var baseY = Cy + SolarNoonPipBaseR * dy;
+
+        _solarNoonPip.Points =
+        [
+            tip,
+            new Point(baseX + px * SolarNoonPipHalfWidth, baseY + py * SolarNoonPipHalfWidth),
+            new Point(baseX - px * SolarNoonPipHalfWidth, baseY - py * SolarNoonPipHalfWidth)
+        ];
+    }
+
+    private void PositionSolarNoonHitBox(double angle)
+    {
+        const double midR = (SolarNoonPipTipR + SolarNoonPipBaseR) / 2;
+        var x = Cx + midR * Math.Sin(angle);
+        var y = Cy - midR * Math.Cos(angle);
+        Canvas.SetLeft(_solarNoonHitBox, x - SolarNoonHitBoxSize / 2);
+        Canvas.SetTop(_solarNoonHitBox, y - SolarNoonHitBoxSize / 2);
+    }
+
+    private static string BuildSolarNoonTooltip(double latitude, double longitude, DateTime now,
+        double utcOffsetHours, double noonHour, double maxElevationDegrees)
+    {
+        var noonTimeStr = now.Date.AddHours(noonHour).ToString("h:mm tt");
+        var line1 = $"Solar noon: {Math.Round(maxElevationDegrees)}° at {noonTimeStr}";
+
+        string line2;
+        if (maxElevationDegrees >= SolarNoonStrongElevationDegrees &&
+            SunCalculator.TryGetElevationCrossings(latitude, longitude, now, utcOffsetHours,
+                SolarNoonStrongElevationDegrees, out var riseHour, out var setHour))
+        {
+            var riseStr = now.Date.AddHours(riseHour).ToString("h:mm tt");
+            var setStr = now.Date.AddHours(setHour).ToString("h:mm tt");
+            var durationHours = ((setHour - riseHour) % 24 + 24) % 24;
+            line2 = $"≥ 45° span: {riseStr} – {setStr} ({FormatDuration(durationHours)})";
+        }
+        else
+        {
+            line2 = "≥ 45° span: None today (peak below 45°)";
+        }
+
+        return $"{line1}\n{line2}";
+    }
+
+    private static string FormatDuration(double hours)
+    {
+        var totalMinutes = (int)Math.Round(hours * 60);
+        var h = totalMinutes / 60;
+        var m = totalMinutes % 60;
+        return h > 0 ? $"{h}h {m}m" : $"{m}m";
     }
 
     // Positioned at 3 o'clock (same fixed offset in both modes): inside the hour tick marks

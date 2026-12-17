@@ -42,7 +42,12 @@ public partial class MainWindow
         // No published "Cloud" family for KBR - a near-white tint blended toward Semi's blue,
         // playing the same role Cloud 1 plays for Trinzic.
         SubLabel: Color.FromRgb(234, 242, 248),
-        DateBackdropFill: Color.FromRgb(35, 31, 32),
+        // Custom navy-black (not a named brand swatch - same as Trinzic's own bespoke
+        // DateBackdropFill), darkened from PMS 281 "KBR Blue" so the date/seconds complications
+        // read as on-brand KBR navy instead of reusing PMS Black's neutral gray-black, which
+        // looked nearly identical to Trinzic's. Not the discontinued "Space Cadet" (~12,62,96 -
+        // a medium-brightness teal-blue, not a near-black).
+        DateBackdropFill: Color.FromRgb(8, 16, 34),
         DayColor: Color.FromRgb(227, 181, 5),
         NightColor: Color.FromRgb(35, 31, 32));
 

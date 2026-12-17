@@ -49,6 +49,8 @@ public partial class MainWindow
     private Line _secondHand = null!;
     private Path _dayArc = null!;
     private Path _nightArc = null!;
+    private Polygon _solarNoonPip = null!;
+    private Rectangle _solarNoonHitBox = null!;
     private Rectangle _dateBackdrop = null!;
     private TextBlock _dateText = null!;
     private TextBlock _timeZoneText = null!;
@@ -73,6 +75,7 @@ public partial class MainWindow
         RootCanvas.Children.Clear();
         DrawFace();
         InitDaylightArc();
+        InitSolarNoonPip();
         InitDateComplication();
         InitTimeZoneComplication();
         InitSecondsComplication();
