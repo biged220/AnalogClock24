@@ -9,18 +9,18 @@ public partial class MainWindow
         var menu = new ContextMenu();
 
         var themeItem = new MenuItem { Header = "Theme" };
-        foreach (var theme in AllThemes)
+        foreach (var name in AllThemeNames)
         {
-            var t = theme;
+            var n = name;
             themeItem.Items.Add(new MenuItem
             {
-                Header = t.Name,
+                Header = n,
                 IsCheckable = true,
-                IsChecked = _theme == t
+                IsChecked = _themeName == n
             }.Also(item => item.Click += (_, _) =>
             {
-                _theme = t;
-                Build();
+                _themeName = n;
+                ApplyTheme(n);
             }));
         }
 
@@ -86,7 +86,7 @@ public partial class MainWindow
         {
             _showDate = !_showDate;
             UpdateDateComplicationVisibility();
-            UpdateDateComplication(DateTime.Now);
+            UpdateDateComplication(CurrentDisplayTime());
         }));
 
         menu.Items.Add(new MenuItem
@@ -98,7 +98,7 @@ public partial class MainWindow
         {
             _showTimeZone = !_showTimeZone;
             UpdateTimeZoneComplicationVisibility();
-            UpdateTimeZoneComplication(DateTime.Now);
+            UpdateTimeZoneComplication(CurrentDisplayTime());
         }));
 
         if (_hourHandOnly)

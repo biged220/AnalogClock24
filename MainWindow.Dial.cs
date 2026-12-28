@@ -30,6 +30,10 @@ public partial class MainWindow
             DrawThreeHandDial();
     }
 
+    // Not theme-dependent (always alpha=1 black) and never changes, so it's allocated once
+    // rather than on every Build().
+    private static readonly Brush HitTestFill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+
     private void DrawFaceBackdrop()
     {
         // Alpha=1 makes every pixel non-transparent so wmNcHitTest always fires (required for edge resize)
@@ -37,7 +41,7 @@ public partial class MainWindow
         {
             Width = 300,
             Height = 300,
-            Fill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))
+            Fill = HitTestFill
         });
 
         var glow = new Ellipse
@@ -45,9 +49,9 @@ public partial class MainWindow
             Width = R * 2 + 12,
             Height = R * 2 + 12,
             Fill = Brushes.Transparent,
-            Stroke = new SolidColorBrush(Color.FromArgb(60, _theme.Accent.R, _theme.Accent.G, _theme.Accent.B)),
             StrokeThickness = 10
         };
+        glow.SetResourceReference(Shape.StrokeProperty, "GlowBrush");
         Canvas.SetLeft(glow, Cx - R - 6);
         Canvas.SetTop(glow, Cy - R - 6);
         RootCanvas.Children.Add(glow);
@@ -56,10 +60,10 @@ public partial class MainWindow
         {
             Width = R * 2,
             Height = R * 2,
-            Fill = new SolidColorBrush(_theme.Face),
-            Stroke = new SolidColorBrush(_theme.FaceStroke),
             StrokeThickness = 2
         };
+        face.SetResourceReference(Shape.FillProperty, "FaceBrush");
+        face.SetResourceReference(Shape.StrokeProperty, "FaceStrokeBrush");
         Canvas.SetLeft(face, Cx - R);
         Canvas.SetTop(face, Cy - R);
         RootCanvas.Children.Add(face);
@@ -99,14 +103,14 @@ public partial class MainWindow
             // Major, half-hour, and semi ticks are the same length - only thickness and color set majors apart.
             var innerR = isMajor || isHalfHour || isSemi ? R - 12 : R - 7;
 
-            var color = _theme.FaceStroke;
+            var brushKey = "FaceStrokeBrush";
             if (isMajor || isHalfHour)
             {
-                color = _theme.Major;
+                brushKey = "MajorBrush";
             }
             else if (isSemi)
             {
-                color = _theme.Semi;
+                brushKey = "SemiBrush";
             }
 
             double thickness;
@@ -123,7 +127,7 @@ public partial class MainWindow
                 thickness = 1;
             }
 
-            AddTick(angle, R - 3, innerR, color, thickness);
+            AddTick(angle, R - 3, innerR, brushKey, thickness);
         }
     }
 
@@ -169,7 +173,7 @@ public partial class MainWindow
         {
             var isMajor = i % 5 == 0;
             var angle = i / 60.0 * 2 * Math.PI;
-            AddTick(angle, outerR, innerR, isMajor ? _theme.Major : _theme.Semi, isMajor ? 2.5 : 0.5);
+            AddTick(angle, outerR, innerR, isMajor ? "MajorBrush" : "SemiBrush", isMajor ? 2.5 : 0.5);
         }
     }
 
@@ -200,25 +204,26 @@ public partial class MainWindow
     {
         const double pipR = (InnerHourTickOuterR + InnerHourTickInnerR) / 2;
         for (var hour = 0; hour < 24; hour++)
-            AddPip(AngleForHour(hour), pipR, _theme.Semi);
+            AddPip(AngleForHour(hour), pipR, "SemiBrush");
     }
 
-    private void AddTick(double angle, double outerR, double innerR, Color color, double thickness)
+    private void AddTick(double angle, double outerR, double innerR, string brushKey, double thickness)
     {
         var sin = Math.Sin(angle);
         var cos = Math.Cos(angle);
-        RootCanvas.Children.Add(new Line
+        var line = new Line
         {
             X1 = Cx + outerR * sin, Y1 = Cy - outerR * cos,
             X2 = Cx + innerR * sin, Y2 = Cy - innerR * cos,
-            Stroke = new SolidColorBrush(color),
             StrokeThickness = thickness,
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round
-        });
+        };
+        line.SetResourceReference(Shape.StrokeProperty, brushKey);
+        RootCanvas.Children.Add(line);
     }
 
-    private void AddPip(double angle, double radius, Color color)
+    private void AddPip(double angle, double radius, string brushKey)
     {
         const double diameter = 3;
         var x = Cx + radius * Math.Sin(angle);
@@ -226,15 +231,15 @@ public partial class MainWindow
         var dot = new Ellipse
         {
             Width = diameter,
-            Height = diameter,
-            Fill = new SolidColorBrush(color)
+            Height = diameter
         };
+        dot.SetResourceReference(Shape.FillProperty, brushKey);
         Canvas.SetLeft(dot, x - diameter / 2);
         Canvas.SetTop(dot, y - diameter / 2);
         RootCanvas.Children.Add(dot);
     }
 
-    private void AddLabel(string text, double angle, double labelR, double fontSize, Color? color = null)
+    private void AddLabel(string text, double angle, double labelR, double fontSize)
     {
         var lx = Cx + labelR * Math.Sin(angle);
         var ly = Cy - labelR * Math.Cos(angle);
@@ -242,11 +247,11 @@ public partial class MainWindow
         var tb = new TextBlock
         {
             Text = text,
-            Foreground = new SolidColorBrush(color ?? _theme.Major),
             FontSize = fontSize,
             FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.SemiBold
         };
+        tb.SetResourceReference(TextBlock.ForegroundProperty, "MajorBrush");
         tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(tb, lx - tb.DesiredSize.Width / 2);
         Canvas.SetTop(tb, ly - tb.DesiredSize.Height / 2);

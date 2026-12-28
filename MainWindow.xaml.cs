@@ -38,7 +38,7 @@ public partial class MainWindow
     // location's local time instead of the PC's - null falls back to TimeZoneInfo.Local.
     private TimeZoneInfo? _locationTimeZone;
 
-    private ClockTheme _theme = TrinzicTheme;
+    private string _themeName = "Trinzic";
 
     // Hour and minute hands are the tapered kite shape (see SetTaperedHand). The hour hand is
     // reused as-is between the single-hand needle and the three-hand face (just with different
@@ -64,6 +64,8 @@ public partial class MainWindow
     public MainWindow()
     {
         InitializeComponent();
+        ValidateThemeDictionaries();
+        ApplyTheme(_themeName);
         Build();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };

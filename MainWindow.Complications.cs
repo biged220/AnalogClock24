@@ -9,21 +9,25 @@ public partial class MainWindow
 {
     private void InitDaylightArc()
     {
-        _nightArc = CreateRimArc(_theme.NightColor);
-        _dayArc = CreateRimArc(_theme.DayColor);
+        _nightArc = CreateRimArc("NightColorBrush");
+        _dayArc = CreateRimArc("DayColorBrush");
 
         // Night drawn first so the day arc's round end caps sit visibly on top at the seams.
         RootCanvas.Children.Add(_nightArc);
         RootCanvas.Children.Add(_dayArc);
     }
 
-    private static Path CreateRimArc(Color color) => new()
+    private static Path CreateRimArc(string brushKey)
     {
-        Stroke = new SolidColorBrush(color),
-        StrokeThickness = 6,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round
-    };
+        var path = new Path
+        {
+            StrokeThickness = 6,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        };
+        path.SetResourceReference(Shape.StrokeProperty, brushKey);
+        return path;
+    }
 
     private void UpdateDaylightArc()
     {
@@ -125,8 +129,16 @@ public partial class MainWindow
         PositionSolarNoonHitBox(angle);
 
         var isStrong = maxElevation >= SolarNoonStrongElevationDegrees;
-        _solarNoonPip.Fill = new SolidColorBrush(isStrong ? _theme.Major : Colors.Transparent);
-        _solarNoonPip.Stroke = new SolidColorBrush(isStrong ? _theme.NightColor : _theme.Semi);
+        if (isStrong)
+        {
+            _solarNoonPip.SetResourceReference(Shape.FillProperty, "MajorBrush");
+            _solarNoonPip.SetResourceReference(Shape.StrokeProperty, "NightColorBrush");
+        }
+        else
+        {
+            _solarNoonPip.Fill = Brushes.Transparent;
+            _solarNoonPip.SetResourceReference(Shape.StrokeProperty, "SemiBrush");
+        }
         _solarNoonPip.StrokeThickness = isStrong ? 0.75 : 1;
 
         _solarNoonHitBox.ToolTip = BuildSolarNoonTooltip(latitude, longitude, now, utcOffsetHours, noonHour, maxElevation);
@@ -210,23 +222,23 @@ public partial class MainWindow
         {
             Width = DateBoxWidth,
             Height = DateBoxHeight,
-            Fill = new SolidColorBrush(_theme.DateBackdropFill),
-            Stroke = new SolidColorBrush(_theme.FaceStroke),
             StrokeThickness = 1,
             RadiusX = 3,
             RadiusY = 3
         };
+        _dateBackdrop.SetResourceReference(Shape.FillProperty, "DateBackdropFillBrush");
+        _dateBackdrop.SetResourceReference(Shape.StrokeProperty, "FaceStrokeBrush");
         Canvas.SetLeft(_dateBackdrop, DateBoxLeft());
         Canvas.SetTop(_dateBackdrop, DateBoxTop());
         RootCanvas.Children.Add(_dateBackdrop);
 
         _dateText = new TextBlock
         {
-            Foreground = new SolidColorBrush(_theme.Major),
             FontSize = 12,
             FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.SemiBold
         };
+        _dateText.SetResourceReference(TextBlock.ForegroundProperty, "MajorBrush");
         RootCanvas.Children.Add(_dateText);
 
         UpdateDateComplicationVisibility();
@@ -260,7 +272,7 @@ public partial class MainWindow
     // mark (AngleForHour(0)) rather than a fixed position, so it tracks Top of dial and stays
     // on the night side of the dial, clear of the daylight arc. Same radius in both three-hand
     // and single-hand modes. Colored with Cloud 2 from ReferenceImages/TrinzicColors.png
-    // (theme.Semi, which is exactly Cloud 2 for the Trinzic theme) rather than Major/white, so
+    // (SemiBrush, which is exactly Cloud 2 for the Trinzic theme) rather than Major/white, so
     // it doesn't compete with the hour numbers.
     private const double TimeZoneLabelR = 55;
 
@@ -268,11 +280,11 @@ public partial class MainWindow
     {
         _timeZoneText = new TextBlock
         {
-            Foreground = new SolidColorBrush(_theme.Semi),
             FontSize = 11,
             FontFamily = new FontFamily(FontFamilyName),
             FontWeight = FontWeights.Bold
         };
+        _timeZoneText.SetResourceReference(TextBlock.ForegroundProperty, "SemiBrush");
         RootCanvas.Children.Add(_timeZoneText);
 
         UpdateTimeZoneComplicationVisibility();
@@ -352,10 +364,10 @@ public partial class MainWindow
         {
             Width = SecondsSubDialRadius * 2,
             Height = SecondsSubDialRadius * 2,
-            Fill = new SolidColorBrush(_theme.DateBackdropFill),
-            Stroke = new SolidColorBrush(_theme.FaceStroke),
             StrokeThickness = 1
         };
+        _secondsSubDialBackdrop.SetResourceReference(Shape.FillProperty, "DateBackdropFillBrush");
+        _secondsSubDialBackdrop.SetResourceReference(Shape.StrokeProperty, "FaceStrokeBrush");
         Canvas.SetLeft(_secondsSubDialBackdrop, SecondsSubDialCx() - SecondsSubDialRadius);
         Canvas.SetTop(_secondsSubDialBackdrop, SecondsSubDialCy() - SecondsSubDialRadius);
         RootCanvas.Children.Add(_secondsSubDialBackdrop);
@@ -370,11 +382,11 @@ public partial class MainWindow
             var isQuarter = i % 3 == 0;
             var tick = new Line
             {
-                Stroke = new SolidColorBrush(isQuarter ? _theme.Major : _theme.Semi),
                 StrokeThickness = isQuarter ? 1.5 : 1,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round
             };
+            tick.SetResourceReference(Shape.StrokeProperty, isQuarter ? "MajorBrush" : "SemiBrush");
             PositionSecondsSubDialTick(tick, i);
             _secondsSubDialTicks.Add(tick);
             RootCanvas.Children.Add(tick);
@@ -386,17 +398,17 @@ public partial class MainWindow
             var label = new TextBlock
             {
                 Text = text,
-                Foreground = new SolidColorBrush(_theme.SubLabel),
                 FontSize = 7,
                 FontFamily = new FontFamily(FontFamilyName),
                 FontWeight = FontWeights.SemiBold
             };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "SubLabelBrush");
             PositionSecondsSubDialLabel(label, tickIndex);
             _secondsSubDialTickLabels.Add(label);
             RootCanvas.Children.Add(label);
         }
 
-        _secondsSubDialHand = CreateHand(_theme.Accent, 1.25);
+        _secondsSubDialHand = CreateHand("AccentBrush", 1.25);
         RootCanvas.Children.Add(_secondsSubDialHand);
 
         UpdateSecondsComplicationVisibility();

@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Trinzic brand palette (Sunrise Orange / Midnight Gray / Cloud family) -
+         see ReferenceImages/TrinzicColors.png. -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF5200"/>
+    <SolidColorBrush x:Key="GlowBrush" Color="#3CFF5200"/>
+    <SolidColorBrush x:Key="FaceBrush" Color="#292C30"/>
+    <SolidColorBrush x:Key="FaceStrokeBrush" Color="#5D6671"/>
+    <SolidColorBrush x:Key="MajorBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SemiBrush" Color="#C5CCD5"/>
+    <SolidColorBrush x:Key="SubLabelBrush" Color="#EFF3F9"/>
+    <SolidColorBrush x:Key="DateBackdropFillBrush" Color="#141619"/>
+    <SolidColorBrush x:Key="DayColorBrush" Color="#FF5200"/>
+    <SolidColorBrush x:Key="NightColorBrush" Color="#292C30"/>
+</ResourceDictionary>

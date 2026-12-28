@@ -9,6 +9,7 @@ A single borderless WPF window styled like a watch face, showing a full 24-hour 
 Features:
 - **24-hour dial** with configurable major/semi tick marks (hours, 30/15/10-minute graduations, etc.)
 - **Daylight arc** around the rim showing sunrise-to-sunset for a location, computed locally (no key/API dependency beyond free geocoding/IP-lookup endpoints)
+- **Solar noon pip** on the daylight arc marking true solar noon, styled by whether the sun reaches 45 degrees of elevation that day - hover it for a tooltip with the peak elevation/time and the span spent at or above 45 degrees
 - **Location picker** - auto-detect via IP, search by city, or enter lat/long directly
 - **Date complication** (day-of-month readout)
 - **Hour-hand-only mode** for a minimal single-hand look
@@ -42,6 +43,7 @@ AnalogClock24/
 ├── LocationProvider.cs        # IP geolocation + city geocoding
 ├── LocationEndpoints.json     # Configured geolocation and geocoding API endpoints
 ├── SunCalculator.cs           # Sunrise/sunset calculation
+├── Themes/                    # Trinzic.xaml, KBR.xaml - ResourceDictionary of named brushes per theme
 └── ReferenceImages/           # Design reference photos/screenshots used as inspiration - not used at build/runtime
 ```
 

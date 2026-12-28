@@ -9,19 +9,16 @@ public partial class MainWindow
 {
     private void InitHands()
     {
-        _hourHand = CreateTaperedHand(_theme.Major);
-        _minuteHand = CreateTaperedHand(_theme.Semi);
-        _secondHand = CreateHand(_theme.Accent, 1.5);
+        _hourHand = CreateTaperedHand("MajorBrush");
+        _minuteHand = CreateTaperedHand("SemiBrush");
+        _secondHand = CreateHand("AccentBrush", 1.5);
 
         RootCanvas.Children.Add(_hourHand);
         RootCanvas.Children.Add(_minuteHand);
         RootCanvas.Children.Add(_secondHand);
 
-        var cap = new Ellipse
-        {
-            Width = 10, Height = 10,
-            Fill = new SolidColorBrush(_theme.Accent)
-        };
+        var cap = new Ellipse { Width = 10, Height = 10 };
+        cap.SetResourceReference(Shape.FillProperty, "AccentBrush");
         Canvas.SetLeft(cap, Cx - 5);
         Canvas.SetTop(cap, Cy - 5);
         RootCanvas.Children.Add(cap);
@@ -37,18 +34,24 @@ public partial class MainWindow
         _secondHand.Visibility = visibility;
     }
 
-    private static Line CreateHand(Color color, double thickness) => new()
+    private static Line CreateHand(string brushKey, double thickness)
     {
-        Stroke = new SolidColorBrush(color),
-        StrokeThickness = thickness,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round
-    };
+        var line = new Line
+        {
+            StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        };
+        line.SetResourceReference(Shape.StrokeProperty, brushKey);
+        return line;
+    }
 
-    private static Polygon CreateTaperedHand(Color color) => new()
+    private static Polygon CreateTaperedHand(string brushKey)
     {
-        Fill = new SolidColorBrush(color)
-    };
+        var polygon = new Polygon();
+        polygon.SetResourceReference(Shape.FillProperty, brushKey);
+        return polygon;
+    }
 
     private static void SetHand(Line hand, double angle, double tipR, double tailR)
     {

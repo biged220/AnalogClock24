@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- KBR brand palette - see ReferenceImages/KBRColors.png. DateBackdropFillBrush is a
+         custom navy-black (darkened KBR Blue), not PMS Black, so the date/seconds
+         complications read as on-brand KBR navy instead of a neutral gray-black that looked
+         nearly identical to Trinzic's - not the discontinued "Space Cadet" accent either
+         (~#0C3E60, a medium-brightness teal-blue, not a near-black). -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF6319"/>
+    <SolidColorBrush x:Key="GlowBrush" Color="#3CFF6319"/>
+    <SolidColorBrush x:Key="FaceBrush" Color="#00205C"/>
+    <SolidColorBrush x:Key="FaceStrokeBrush" Color="#004987"/>
+    <SolidColorBrush x:Key="MajorBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SemiBrush" Color="#A2C7E2"/>
+    <SolidColorBrush x:Key="SubLabelBrush" Color="#EAF2F8"/>
+    <SolidColorBrush x:Key="DateBackdropFillBrush" Color="#081022"/>
+    <SolidColorBrush x:Key="DayColorBrush" Color="#E3B505"/>
+    <SolidColorBrush x:Key="NightColorBrush" Color="#231F20"/>
+</ResourceDictionary>
