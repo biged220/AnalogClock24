@@ -58,6 +58,7 @@ public partial class MainWindow
     private List<Line> _secondsSubDialTicks = null!;
     private List<TextBlock> _secondsSubDialTickLabels = null!;
     private Line _secondsSubDialHand = null!;
+    private bool _secondsRenderHooked;
     private readonly DispatcherTimer _timer;
 
     public MainWindow()

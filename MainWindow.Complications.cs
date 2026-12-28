@@ -429,12 +429,30 @@ public partial class MainWindow
 
     private void UpdateSecondsComplicationVisibility()
     {
-        var visibility = _hourHandOnly && _showSeconds ? Visibility.Visible : Visibility.Collapsed;
+        var visible = _hourHandOnly && _showSeconds;
+        var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         _secondsSubDialBackdrop.Visibility = visibility;
         _secondsSubDialHand.Visibility = visibility;
         foreach (var tick in _secondsSubDialTicks) tick.Visibility = visibility;
         foreach (var label in _secondsSubDialTickLabels) label.Visibility = visibility;
+
+        // The sub-dial hand sweeps once a minute, too fast for the 50ms main Tick() timer to
+        // look smooth at this small radius - repaint it every frame instead, but only while it's
+        // actually on screen, so the clock isn't needlessly redrawing at display refresh rate
+        // the rest of the time.
+        if (visible && !_secondsRenderHooked)
+        {
+            CompositionTarget.Rendering += OnSecondsSubDialRendering;
+            _secondsRenderHooked = true;
+        }
+        else if (!visible && _secondsRenderHooked)
+        {
+            CompositionTarget.Rendering -= OnSecondsSubDialRendering;
+            _secondsRenderHooked = false;
+        }
     }
+
+    private void OnSecondsSubDialRendering(object? sender, EventArgs e) => UpdateSecondsComplication(CurrentDisplayTime());
 
     private void UpdateSecondsComplication(DateTime now)
     {
