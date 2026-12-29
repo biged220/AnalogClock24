@@ -2,6 +2,8 @@
 
 A frameless, always-on-top 24-hour analog clock widget for the Windows desktop. Personal project - not affiliated with any employer or corporate repo.
 
+Repo: https://github.com/biged220/AnalogClock24
+
 ## What it is
 
 A single borderless WPF window styled like a watch face, showing a full 24-hour day on one dial instead of the usual 12. Drag it anywhere, resize it from any edge, right-click for options.
