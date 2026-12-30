@@ -104,10 +104,12 @@ public partial class MainWindow
             // Hour hand tip stops 3px short of the inner hour tick ring (ring 3). Unlike a
             // stroked Line, a filled Polygon's tip ends exactly at its vertex - no end-cap
             // bleed to compensate for. Minute/second hands reach past the hour-label ring into
-            // the outer minute/second ring (ring 1).
-            SetTaperedHand(_hourHand, AngleForHour(h), tipR: InnerHourTickInnerR - 3, tailR: -12, shoulderR: 10,
+            // the outer minute/second ring (ring 1). Pencil silhouette - no tail past the pivot,
+            // unlike the single-hand needle above (see ReferenceImages/WatchHandTypes.jpg).
+            SetTaperedHand(_hourHand, AngleForHour(h), tipR: InnerHourTickInnerR - 3, tailR: 0, shoulderR: 10,
                 halfWidth: 2.25, tailHalfWidth: 2.25);
-        SetTaperedHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15, shoulderR: 10, halfWidth: 1.25,
+        // Pencil silhouette, same as the hour hand above.
+        SetTaperedHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: 0, shoulderR: 10, halfWidth: 1.25,
             tailHalfWidth: 1.25);
         // Tail reaches about halfway out to the hour pip ring (see DrawInnerHourTicks).
         SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -46);
