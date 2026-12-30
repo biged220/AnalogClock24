@@ -109,7 +109,8 @@ public partial class MainWindow
                 halfWidth: 2.25, tailHalfWidth: 2.25);
         SetTaperedHand(_minuteHand, m / 60.0 * 2 * Math.PI, tipR: 116, tailR: -15, shoulderR: 10, halfWidth: 1.25,
             tailHalfWidth: 1.25);
-        SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -22);
+        // Tail reaches about halfway out to the hour pip ring (see DrawInnerHourTicks).
+        SetHand(_secondHand, s / 60.0 * 2 * Math.PI, tipR: 121, tailR: -46);
 
         UpdateDateComplication(now);
         UpdateTimeZoneComplication(now);
